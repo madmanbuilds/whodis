@@ -10,6 +10,44 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@600;700&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="./style.css" />
+  <style>
+    .reel-modal {
+      position: fixed;
+      inset: 0;
+      background: rgba(7, 7, 11, 0.88);
+      backdrop-filter: blur(8px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      z-index: 100;
+    }
+    .reel-sheet {
+      width: 100%;
+      max-width: 390px;
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 22px;
+      padding: 18px;
+      box-shadow: 0 24px 64px rgba(0, 0, 0, 0.7);
+      text-align: center;
+    }
+    .reel-stage-wrap {
+      display: flex;
+      justify-content: center;
+      margin: 12px 0;
+    }
+    .reel-preview {
+      width: auto;
+      height: 50vh;
+      max-height: 440px;
+      aspect-ratio: 9 / 16;
+      border-radius: 16px;
+      border: 1px solid var(--border);
+      background: #0B0B0F;
+      object-fit: contain;
+    }
+  </style>
 </head>
 <body>
   <!-- Reusable Custom WHODIS SVG Brand Mark -->
@@ -220,7 +258,7 @@
 
       <div class="row" style="margin-bottom:14px;">
         <button id="replayRevealBtn" type="button" class="btn btn-secondary">🔊 Replay Clip</button>
-        <button id="reelSoonBtn" type="button" class="btn btn-secondary">🎬 9:16 Reel (Next)</button>
+        <button id="createReelBtn" type="button" class="btn btn-primary">🎬 Save 9:16 Reel</button>
       </div>
       <audio id="revealAudio" playsinline class="hidden"></audio>
 
@@ -254,10 +292,36 @@
     </section>
   </div>
 
+  <!-- 9:16 Auto-Reel Export Modal -->
+  <div id="reelModal" class="reel-modal hidden">
+    <div class="reel-sheet">
+      <div style="display:flex; align-items:center; justify-content:space-between; margin-bottom:6px;">
+        <span class="badge">🎬 9:16 Auto-Reel</span>
+        <button id="closeReelBtn" type="button" class="btn btn-secondary btn-sm">✕ Close</button>
+      </div>
+
+      <div class="reel-stage-wrap">
+        <canvas id="reelCanvas" class="reel-preview"></canvas>
+        <video id="reelVideo" class="reel-preview hidden" controls playsinline></video>
+      </div>
+
+      <div id="reelProgressWrap">
+        <div class="timer-bar"><div id="reelProgressFill" class="timer-fill"></div></div>
+        <div id="reelStatus" class="status-line" style="margin-bottom:4px;">Preparing Reel...</div>
+      </div>
+
+      <div id="reelActionBtns" class="hidden" style="display:flex; flex-direction:column; gap:8px; margin-top:10px;">
+        <button id="shareReelBtn" type="button" class="btn btn-primary">📤 Share to TikTok / Reels / Chat</button>
+        <button id="downloadReelBtn" type="button" class="btn btn-secondary">⬇ Download Video</button>
+      </div>
+    </div>
+  </div>
+
   <div id="toast" class="toast">Copied!</div>
 
   <script type="module">
     import { VOICE_FILTERS, getSupportedMimeType, warpAudioBlob } from "./audio.js";
+    import { generateWhodisReel } from "./reel.js";
 
     const $ = (id) => document.getElementById(id);
     const filterMap = Object.fromEntries(VOICE_FILTERS.map((f) => [f.id, f]));
@@ -312,6 +376,10 @@
     let chosenFilter = "chipmunk";
     let sentThisRound = false;
     let votedLiveCall = false;
+
+    // Reel export state
+    let latestReel = null;
+    let isGeneratingReel = false;
 
     function showToast(msg) {
       const t = $("toast");
@@ -663,9 +731,102 @@
         await revealAudio.play();
       } catch {}
     });
-    $("reelSoonBtn").addEventListener("click", () => {
-      showToast("9:16 Auto-Reel exporter is Step 5—coming right up!");
+
+    // 9:16 Auto-Reel Exporter
+    function closeReelModal() {
+      if (isGeneratingReel) return;
+      $("reelModal").classList.add("hidden");
+      $("reelVideo").pause();
+    }
+    $("closeReelBtn").addEventListener("click", closeReelModal);
+
+    $("createReelBtn").addEventListener("click", async () => {
+      if (!state || !state.reveal || isGeneratingReel) return;
+      revealAudio.pause();
+
+      // Create & resume AudioContext directly inside click gesture (required for iOS Safari)
+      const AudioCtx = window.AudioContext || window.webkitAudioContext;
+      const reelAudioCtx = new AudioCtx();
+      if (reelAudioCtx.state === "suspended") {
+        try { await reelAudioCtx.resume(); } catch {}
+      }
+
+      if (latestReel?.url) {
+        URL.revokeObjectURL(latestReel.url);
+        latestReel = null;
+      }
+
+      isGeneratingReel = true;
+      $("closeReelBtn").disabled = true;
+      $("reelModal").classList.remove("hidden");
+      $("reelCanvas").classList.remove("hidden");
+      $("reelVideo").classList.add("hidden");
+      $("reelProgressWrap").classList.remove("hidden");
+      $("reelActionBtns").classList.add("hidden");
+      $("reelProgressFill").style.width = "0%";
+      $("reelStatus").textContent = "Starting 9:16 Reel render...";
+
+      try {
+        const f = filterMap[state.reveal.filter] || VOICE_FILTERS[0];
+        latestReel = await generateWhodisReel({
+          canvas: $("reelCanvas"),
+          audioCtx: reelAudioCtx,
+          reveal: state.reveal,
+          filterInfo: f,
+          onProgress: (pct, msg) => {
+            $("reelProgressFill").style.width = `${pct}%`;
+            $("reelStatus").textContent = msg;
+          }
+        });
+
+        $("reelCanvas").classList.add("hidden");
+        $("reelProgressWrap").classList.add("hidden");
+        $("reelVideo").src = latestReel.url;
+        $("reelVideo").classList.remove("hidden");
+        $("reelActionBtns").classList.remove("hidden");
+        showToast("9:16 Reel ready!");
+      } catch (err) {
+        $("reelStatus").textContent = `Could not render Reel: ${err.message}`;
+      } finally {
+        isGeneratingReel = false;
+        $("closeReelBtn").disabled = false;
+        try { reelAudioCtx.close(); } catch {}
+      }
     });
+
+    function triggerReelDownload() {
+      if (!latestReel) return;
+      const a = document.createElement("a");
+      a.href = latestReel.url;
+      a.download = latestReel.fileName;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      showToast(`Saved ${latestReel.fileName}`);
+    }
+
+    $("downloadReelBtn").addEventListener("click", triggerReelDownload);
+
+    $("shareReelBtn").addEventListener("click", async () => {
+      if (!latestReel) return;
+      try {
+        const file = new File([latestReel.blob], latestReel.fileName, {
+          type: latestReel.mimeType
+        });
+        if (navigator.canShare && navigator.canShare({ files: [file] })) {
+          await navigator.share({
+            files: [file],
+            title: "WHODIS Reveal",
+            text: "Guess who actually said this 😂 whodis.madmanbuilds.com"
+          });
+          return;
+        }
+      } catch (err) {
+        if (err && err.name === "AbortError") return;
+      }
+      triggerReelDownload();
+    });
+
     $("nextClipBtn").addEventListener("click", () => send({ type: "next_clip" }));
 
     // Scoreboard controls
@@ -696,7 +857,6 @@
       if (!state) return;
       const isHost = state.hostId === playerId;
 
-      // Host can return everyone to Lobby from any mid-game screen
       $("topLobbyBtn").classList.toggle("hidden", !isHost || state.phase === "lobby");
 
       ["viewHome", "viewLobby", "viewRecording", "viewVoting", "viewReveal", "viewScoreboard"].forEach((id) => {
