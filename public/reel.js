@@ -50,7 +50,7 @@ function clamp01(t) {
 }
 
 function easeOutBack(t) {
-  const c1 = 1.70158;
+  const c1 = 1.45;
   const c3 = c1 + 1;
   const x = clamp01(t);
   return 1 + c3 * Math.pow(x - 1, 3) + c1 * Math.pow(x - 1, 2);
@@ -61,9 +61,9 @@ function easeOutCubic(t) {
   return 1 - Math.pow(1 - x, 3);
 }
 
-function easeInCubic(t) {
+function easeInOutCubic(t) {
   const x = clamp01(t);
-  return x * x * x;
+  return x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2;
 }
 
 function drawGridBackground(ctx, glowStrength = 0.24, glowY = 300) {
@@ -86,7 +86,6 @@ function drawGridBackground(ctx, glowStrength = 0.24, glowY = 300) {
   }
 }
 
-// Draw WHODIS incognito mask emblem natively on Canvas
 function drawBrandMark(ctx, x, y, size) {
   ctx.save();
   ctx.translate(x, y);
@@ -140,7 +139,7 @@ function drawBrandMark(ctx, x, y, size) {
   ctx.restore();
 }
 
-function scheduleWhoosh(audioCtx, dest, startTime, duration, freqFrom, freqTo, peakGain = 0.22) {
+function scheduleWhoosh(audioCtx, dest, startTime, duration, freqFrom, freqTo, peakGain = 0.2) {
   const len = Math.max(1, Math.floor(audioCtx.sampleRate * duration));
   const buf = audioCtx.createBuffer(1, len, audioCtx.sampleRate);
   const data = buf.getChannelData(0);
@@ -153,13 +152,13 @@ function scheduleWhoosh(audioCtx, dest, startTime, duration, freqFrom, freqTo, p
 
   const filter = audioCtx.createBiquadFilter();
   filter.type = "bandpass";
-  filter.Q.value = 1.6;
+  filter.Q.value = 1.5;
   filter.frequency.setValueAtTime(freqFrom, startTime);
   filter.frequency.exponentialRampToValueAtTime(freqTo, startTime + duration);
 
   const g = audioCtx.createGain();
   g.gain.setValueAtTime(0.001, startTime);
-  g.gain.linearRampToValueAtTime(peakGain, startTime + duration * 0.55);
+  g.gain.linearRampToValueAtTime(peakGain, startTime + duration * 0.5);
   g.gain.exponentialRampToValueAtTime(0.001, startTime + duration);
 
   src.connect(filter);
@@ -169,32 +168,32 @@ function scheduleWhoosh(audioCtx, dest, startTime, duration, freqFrom, freqTo, p
   src.stop(startTime + duration + 0.02);
 }
 
-function scheduleSfx(audioCtx, dest, t0, tLogoEnd, tClipEnd, tSuspenseEnd, tRevealEnd) {
-  // 1. Logo pop-in ping (aligned with logo scaling from 0 -> center)
+function scheduleSfx(audioCtx, dest, tPop, tZoomStart, tLogoEnd, tClipEnd, tSuspenseEnd, tRevealEnd) {
+  // 1. Logo pop-in ping (aligned right as logo scales in after encoder warmup)
   const popOsc = audioCtx.createOscillator();
   const popGain = audioCtx.createGain();
   popOsc.type = "sine";
-  popOsc.frequency.setValueAtTime(180, t0 + 0.04);
-  popOsc.frequency.exponentialRampToValueAtTime(560, t0 + 0.22);
-  popGain.gain.setValueAtTime(0.001, t0 + 0.04);
-  popGain.gain.linearRampToValueAtTime(0.24, t0 + 0.08);
-  popGain.gain.exponentialRampToValueAtTime(0.001, t0 + 0.34);
+  popOsc.frequency.setValueAtTime(190, tPop);
+  popOsc.frequency.exponentialRampToValueAtTime(560, tPop + 0.2);
+  popGain.gain.setValueAtTime(0.001, tPop);
+  popGain.gain.linearRampToValueAtTime(0.22, tPop + 0.04);
+  popGain.gain.exponentialRampToValueAtTime(0.001, tPop + 0.32);
   popOsc.connect(popGain);
   popGain.connect(dest);
-  popOsc.start(t0 + 0.04);
-  popOsc.stop(t0 + 0.36);
+  popOsc.start(tPop);
+  popOsc.stop(tPop + 0.34);
 
-  // 2. Zoom-through whoosh as logo expands full-screen into the video
-  scheduleWhoosh(audioCtx, dest, tLogoEnd - 0.36, 0.42, 260, 2200, 0.24);
+  // 2. Silky zoom-dissolve whoosh
+  scheduleWhoosh(audioCtx, dest, tZoomStart, tLogoEnd - tZoomStart + 0.05, 240, 1900, 0.2);
 
-  // 3. Soft thud as prompt card lands
+  // 3. Soft thud as prompt settles in
   const landOsc = audioCtx.createOscillator();
   const landGain = audioCtx.createGain();
   landOsc.type = "sine";
-  landOsc.frequency.setValueAtTime(140, tLogoEnd);
-  landOsc.frequency.exponentialRampToValueAtTime(62, tLogoEnd + 0.16);
+  landOsc.frequency.setValueAtTime(135, tLogoEnd);
+  landOsc.frequency.exponentialRampToValueAtTime(58, tLogoEnd + 0.16);
   landGain.gain.setValueAtTime(0.001, tLogoEnd);
-  landGain.gain.linearRampToValueAtTime(0.22, tLogoEnd + 0.02);
+  landGain.gain.linearRampToValueAtTime(0.18, tLogoEnd + 0.02);
   landGain.gain.exponentialRampToValueAtTime(0.001, tLogoEnd + 0.2);
   landOsc.connect(landGain);
   landGain.connect(dest);
@@ -243,21 +242,21 @@ function scheduleSfx(audioCtx, dest, t0, tLogoEnd, tClipEnd, tSuspenseEnd, tReve
     osc.stop(tSuspenseEnd + 0.82);
   });
 
-  // 6. Outro sweep + crisp 2-note closing brand chime
-  scheduleWhoosh(audioCtx, dest, tRevealEnd - 0.1, 0.34, 1600, 320, 0.16);
+  // 6. Outro sweep + closing brand chime
+  scheduleWhoosh(audioCtx, dest, tRevealEnd - 0.08, 0.34, 1500, 320, 0.14);
   [392.0, 587.33].forEach((freq, idx) => {
     const osc = audioCtx.createOscillator();
     const g = audioCtx.createGain();
     osc.type = "sine";
-    const start = tRevealEnd + 0.12 + idx * 0.11;
+    const start = tRevealEnd + 0.14 + idx * 0.12;
     osc.frequency.setValueAtTime(freq, start);
     g.gain.setValueAtTime(0.001, start);
     g.gain.linearRampToValueAtTime(0.14, start + 0.03);
-    g.gain.exponentialRampToValueAtTime(0.001, start + 0.75);
+    g.gain.exponentialRampToValueAtTime(0.001, start + 0.85);
     osc.connect(g);
     g.connect(dest);
     osc.start(start);
-    osc.stop(start + 0.8);
+    osc.stop(start + 0.9);
   });
 }
 
@@ -286,14 +285,16 @@ export async function generateWhodisReel({
   const audioBuffer = await audioCtx.decodeAudioData(rawBytes.slice(0));
 
   const clipDur = Math.max(1.5, Math.min(11.0, audioBuffer.duration));
-  const T_LOGO_END = 1.05;
-  const T_PROMPT_END = T_LOGO_END + 1.35;
+  const T_WARMUP = 0.18;          // Lets mobile video encoder lock 30fps before motion starts
+  const T_LOGO_POP_END = 0.62;    // Logo pops smoothly from 0 -> center
+  const T_LOGO_HOLD_END = 1.02;   // Clean hold + crimson ring pulse
+  const T_LOGO_END = 1.48;        // Smooth 1x -> 3x zoom-dissolve into prompt
+  const T_PROMPT_END = T_LOGO_END + 1.30;
   const T_CLIP_END = T_PROMPT_END + clipDur;
   const T_SUSPENSE_END = T_CLIP_END + 1.35;
-  const T_REVEAL_END = T_SUSPENSE_END + 2.35;
-  const T_TOTAL = T_REVEAL_END + 2.15;
+  const T_REVEAL_END = T_SUSPENSE_END + 2.40;
+  const T_TOTAL = T_REVEAL_END + 4.50; // ~4s steady hold on outro so viewers can read URL
 
-  // Audio routing: MediaRecorder destination + speaker monitor
   const dest = audioCtx.createMediaStreamDestination();
   const monitorGain = audioCtx.createGain();
   monitorGain.gain.value = 0.65;
@@ -340,14 +341,9 @@ export async function generateWhodisReel({
     if (e.data && e.data.size > 0) chunks.push(e.data);
   };
 
-  function drawMainGameScene(elapsed, sceneAlpha = 1) {
+  function drawMainGameUI(elapsed, contentAlpha = 1) {
     ctx.save();
-    ctx.globalAlpha = sceneAlpha;
-
-    const glowStrength = elapsed >= T_SUSPENSE_END
-      ? Math.max(0.22, 0.55 - (elapsed - T_SUSPENSE_END) * 0.22)
-      : 0.24;
-    drawGridBackground(ctx, glowStrength, 280);
+    ctx.globalAlpha = contentAlpha;
 
     // Top Brand Header
     drawBrandMark(ctx, 56, 74, 58);
@@ -375,9 +371,9 @@ export async function generateWhodisReel({
     ctx.textAlign = "center";
     ctx.fillText(pillText, W - 56 - pillW / 2, 104);
 
-    // Prompt Card (pops in right as the logo zoom finishes)
-    const promptTime = Math.max(0, elapsed - (T_LOGO_END - 0.12));
-    const introScale = promptTime < 0.42 ? 0.84 + 0.16 * easeOutBack(promptTime / 0.42) : 1;
+    // Prompt Card
+    const promptTime = Math.max(0, elapsed - (T_LOGO_END - 0.22));
+    const introScale = promptTime < 0.42 ? 0.92 + 0.08 * easeOutCubic(promptTime / 0.42) : 1;
     ctx.save();
     ctx.translate(W / 2, 285);
     ctx.scale(introScale, introScale);
@@ -474,7 +470,7 @@ export async function generateWhodisReel({
     } else if (elapsed < T_SUSPENSE_END) {
       const p = easeOutCubic((elapsed - T_CLIP_END) / 0.42);
       ctx.save();
-      ctx.globalAlpha = sceneAlpha * p;
+      ctx.globalAlpha = contentAlpha * p;
       ctx.textAlign = "center";
 
       ctx.fillStyle = "#FF6B3D";
@@ -510,10 +506,10 @@ export async function generateWhodisReel({
       ctx.restore();
     } else {
       const tIn = (elapsed - T_SUSPENSE_END) / 0.42;
-      const scale = tIn < 1 ? 0.65 + 0.35 * easeOutBack(tIn) : 1;
+      const scale = tIn < 1 ? 0.72 + 0.28 * easeOutBack(tIn) : 1;
 
       if (elapsed - T_SUSPENSE_END < 0.25) {
-        const flashAlpha = (1 - (elapsed - T_SUSPENSE_END) / 0.25) * 0.32;
+        const flashAlpha = (1 - (elapsed - T_SUSPENSE_END) / 0.25) * 0.3;
         drawRoundRect(ctx, 48, stageY, W - 96, stageH, 34);
         ctx.fillStyle = `rgba(255, 46, 76, ${flashAlpha})`;
         ctx.fill();
@@ -578,52 +574,54 @@ export async function generateWhodisReel({
   }
 
   function drawLogoSplashIntro(elapsed) {
-    // Phase A (0 -> 0.40s): Pop from nothing to center
-    // Phase B (0.40 -> 0.70s): Hold + crimson shockwave ring
-    // Phase C (0.70 -> 1.05s): Zoom full-screen & vanish into main scene
-    const zoomStart = 0.70;
+    // Always draw opaque grid background first (prevents ghosting/trails)
+    const zoomP = elapsed >= T_LOGO_HOLD_END
+      ? easeInOutCubic((elapsed - T_LOGO_HOLD_END) / (T_LOGO_END - T_LOGO_HOLD_END))
+      : 0;
+    const glowY = (H / 2 - 40) * (1 - zoomP) + 280 * zoomP;
+    const glowStrength = elapsed < T_WARMUP
+      ? 0.08
+      : 0.16 + 0.2 * easeOutCubic(clamp01((elapsed - T_WARMUP) / 0.45)) * (1 - 0.35 * zoomP);
 
-    if (elapsed < zoomStart) {
-      const popP = clamp01(elapsed / 0.40);
-      drawGridBackground(ctx, 0.12 + 0.26 * easeOutCubic(popP), H / 2 - 40);
-    } else {
-      const zoomP = clamp01((elapsed - zoomStart) / (T_LOGO_END - zoomStart));
-      // Fade the main game UI in behind the zooming logo
-      drawMainGameScene(elapsed, easeOutCubic(zoomP));
+    drawGridBackground(ctx, glowStrength, glowY);
+
+    // Smoothly fade the game UI in behind the dissolving logo during the zoom phase
+    if (zoomP > 0.01) {
+      drawMainGameUI(elapsed, zoomP);
     }
+
+    if (elapsed < T_WARMUP) return;
 
     let logoScale = 1;
     let logoAlpha = 1;
     let textAlpha = 0;
 
-    if (elapsed < 0.40) {
-      const p = clamp01(elapsed / 0.40);
-      logoScale = Math.max(0.01, easeOutBack(p));
-      logoAlpha = clamp01(p * 2.8);
-      textAlpha = clamp01((p - 0.35) / 0.55);
-    } else if (elapsed < zoomStart) {
-      const p = clamp01((elapsed - 0.40) / (zoomStart - 0.40));
-      logoScale = 1 + 0.05 * Math.sin(p * Math.PI);
+    if (elapsed < T_LOGO_POP_END) {
+      const p = clamp01((elapsed - T_WARMUP) / (T_LOGO_POP_END - T_WARMUP));
+      logoScale = Math.max(0.02, easeOutBack(p));
+      logoAlpha = clamp01(p * 2.5);
+      textAlpha = clamp01((p - 0.3) / 0.65);
+    } else if (elapsed < T_LOGO_HOLD_END) {
+      const p = clamp01((elapsed - T_LOGO_POP_END) / (T_LOGO_HOLD_END - T_LOGO_POP_END));
+      logoScale = 1 + 0.03 * Math.sin(p * Math.PI);
       logoAlpha = 1;
       textAlpha = 1;
 
-      // Expanding crimson pulse ring synced with pop peak
+      // Crisp shockwave ring synced to pop peak
       ctx.save();
       ctx.beginPath();
-      ctx.arc(W / 2, H / 2 - 36, 110 + easeOutCubic(p) * 230, 0, Math.PI * 2);
-      ctx.strokeStyle = `rgba(255, 46, 76, ${(1 - p) * 0.65})`;
-      ctx.lineWidth = Math.max(2, 10 * (1 - p));
+      ctx.arc(W / 2, H / 2 - 36, 112 + easeOutCubic(p) * 190, 0, Math.PI * 2);
+      ctx.strokeStyle = `rgba(255, 46, 76, ${(1 - p) * 0.55})`;
+      ctx.lineWidth = Math.max(2, 8 * (1 - p));
       ctx.stroke();
       ctx.restore();
     } else {
-      const p = clamp01((elapsed - zoomStart) / (T_LOGO_END - zoomStart));
-      const z = easeInCubic(p);
-      logoScale = 1 + z * 10.5;
-      logoAlpha = clamp01(1 - z * 1.15);
-      textAlpha = clamp01(1 - p * 3.0);
+      // Smooth controlled zoom (1x -> 3.0x) with clean fade-out (no lag spikes)
+      logoScale = 1 + zoomP * 2.0;
+      logoAlpha = clamp01(1 - zoomP * 1.15);
+      textAlpha = clamp01(1 - zoomP * 2.2);
     }
 
-    // Center Logo Mark
     if (logoAlpha > 0.01) {
       ctx.save();
       ctx.globalAlpha = logoAlpha;
@@ -633,7 +631,6 @@ export async function generateWhodisReel({
       ctx.restore();
     }
 
-    // Wordmark under logo (fades out right before zoom-through)
     if (textAlpha > 0.01) {
       ctx.save();
       ctx.globalAlpha = textAlpha;
@@ -652,51 +649,49 @@ export async function generateWhodisReel({
 
   function drawOutroCard(elapsed) {
     const ot = elapsed - T_REVEAL_END;
-    const bgAlpha = easeOutCubic(clamp01(ot / 0.36));
+    const crossP = easeInOutCubic(clamp01(ot / 0.45));
 
-    // Smooth crossfade from Reveal into dedicated dark Outro
-    if (bgAlpha < 0.99) {
-      drawMainGameScene(T_REVEAL_END - 0.01, 1);
+    // Solid background every frame + clean crossfade from Reveal -> Outro
+    drawGridBackground(ctx, 0.24 + 0.1 * crossP, 280 * (1 - crossP) + (H / 2 - 120) * crossP);
+    if (crossP < 0.99) {
+      drawMainGameUI(T_REVEAL_END - 0.01, 1 - crossP);
     }
 
     ctx.save();
-    ctx.globalAlpha = bgAlpha;
-    drawGridBackground(ctx, 0.32, H / 2 - 120);
+    ctx.globalAlpha = crossP;
 
-    // Subtle outer glow ring behind outro logo
-    const ringPulse = 1 + 0.06 * Math.sin(ot * 4.5);
+    // Gentle ambient pulse ring behind outro logo
+    const ringPulse = 1 + 0.05 * Math.sin(ot * 3.4);
     ctx.beginPath();
     ctx.arc(W / 2, 415, 118 * ringPulse, 0, Math.PI * 2);
-    ctx.fillStyle = "rgba(255, 46, 76, 0.14)";
+    ctx.fillStyle = "rgba(255, 46, 76, 0.15)";
     ctx.fill();
 
     // Popping WHODIS Logo Mark
-    const logoP = clamp01((ot - 0.05) / 0.42);
-    const logoScale = logoP > 0 ? 0.5 + 0.5 * easeOutBack(logoP) : 0.01;
+    const logoP = clamp01((ot - 0.06) / 0.44);
+    const logoScale = logoP > 0 ? 0.6 + 0.4 * easeOutBack(logoP) : 0.01;
     ctx.save();
     ctx.translate(W / 2, 415);
     ctx.scale(logoScale, logoScale);
     drawBrandMark(ctx, -96, -96, 192);
     ctx.restore();
 
-    // Brand Wordmark
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
     ctx.fillStyle = "#FFFFFF";
     ctx.font = '700 76px "Space Grotesk", system-ui, sans-serif';
     ctx.fillText("whodis", W / 2, 578);
 
-    // Headline CTA
-    const ctaP = easeOutCubic(clamp01((ot - 0.18) / 0.4));
+    // Headline + CTA Pill
+    const ctaP = easeOutCubic(clamp01((ot - 0.18) / 0.45));
     ctx.save();
-    ctx.globalAlpha = bgAlpha * ctaP;
-    const slideY = (1 - ctaP) * 28;
+    ctx.globalAlpha = crossP * ctaP;
+    const slideY = (1 - ctaP) * 24;
 
     ctx.fillStyle = "#9292AC";
     ctx.font = '700 24px "Inter", system-ui, sans-serif';
     ctx.fillText("PLAY WITH YOUR GROUP CHAT", W / 2, 650 + slideY);
 
-    // Highlighted Gradient URL Pill with Glossy Sweep
     const pillW = W - 116;
     const pillH = 92;
     const pillX = 58;
@@ -710,32 +705,32 @@ export async function generateWhodisReel({
     ctx.fillStyle = pillGrad;
     ctx.fill();
 
-    // Animated diagonal shine sweep across URL button
-    const sweepP = clamp01((ot - 0.55) / 0.85);
-    if (sweepP > 0 && sweepP < 1) {
-      ctx.save();
-      drawRoundRect(ctx, pillX, pillY, pillW, pillH, 46);
-      ctx.clip();
-      const sx = pillX - 120 + sweepP * (pillW + 240);
-      const shine = ctx.createLinearGradient(sx - 60, pillY, sx + 60, pillY + pillH);
-      shine.addColorStop(0, "rgba(255,255,255,0)");
-      shine.addColorStop(0.5, "rgba(255,255,255,0.38)");
-      shine.addColorStop(1, "rgba(255,255,255,0)");
-      ctx.fillStyle = shine;
-      ctx.fillRect(pillX, pillY, pillW, pillH);
-      ctx.restore();
-    }
+    // Two clean shine sweeps across the URL pill during the 4.5s hold
+    [0.75, 2.55].forEach((sweepStart) => {
+      const sweepP = clamp01((ot - sweepStart) / 0.85);
+      if (sweepP > 0 && sweepP < 1) {
+        ctx.save();
+        drawRoundRect(ctx, pillX, pillY, pillW, pillH, 46);
+        ctx.clip();
+        const sx = pillX - 120 + sweepP * (pillW + 240);
+        const shine = ctx.createLinearGradient(sx - 60, pillY, sx + 60, pillY + pillH);
+        shine.addColorStop(0, "rgba(255,255,255,0)");
+        shine.addColorStop(0.5, "rgba(255,255,255,0.38)");
+        shine.addColorStop(1, "rgba(255,255,255,0)");
+        ctx.fillStyle = shine;
+        ctx.fillRect(pillX, pillY, pillW, pillH);
+        ctx.restore();
+      }
+    });
 
     ctx.fillStyle = "#FFFFFF";
     ctx.font = '700 34px "Space Grotesk", system-ui, sans-serif';
     ctx.fillText("whodis.madmanbuilds.com", W / 2, pillY + pillH / 2);
 
-    // Trust / Frictionless Sub-pills
     ctx.fillStyle = "#F4F4F8";
     ctx.font = '600 22px "Inter", system-ui, sans-serif';
     ctx.fillText("FREE  ·  NO DOWNLOAD  ·  NO SIGNUP", W / 2, 868 + slideY);
 
-    // Subtle creator tag at bottom
     ctx.fillStyle = "#6F6F8A";
     ctx.font = '600 19px "Space Grotesk", system-ui, sans-serif';
     ctx.fillText("built by @madmanbuilds", W / 2, H - 102);
@@ -745,10 +740,15 @@ export async function generateWhodisReel({
   }
 
   const renderFrame = (elapsed) => {
+    ctx.globalAlpha = 1;
     if (elapsed < T_LOGO_END) {
       drawLogoSplashIntro(elapsed);
     } else if (elapsed < T_REVEAL_END) {
-      drawMainGameScene(elapsed, 1);
+      const glowStrength = elapsed >= T_SUSPENSE_END
+        ? Math.max(0.22, 0.55 - (elapsed - T_SUSPENSE_END) * 0.22)
+        : 0.24;
+      drawGridBackground(ctx, glowStrength, 280);
+      drawMainGameUI(elapsed, 1);
     } else {
       drawOutroCard(elapsed);
     }
@@ -781,7 +781,8 @@ export async function generateWhodisReel({
     scheduleSfx(
       audioCtx,
       sfxBus,
-      audioStart,
+      audioStart + T_WARMUP,
+      audioStart + T_LOGO_HOLD_END,
       audioStart + T_LOGO_END,
       audioStart + T_CLIP_END,
       audioStart + T_SUSPENSE_END,
@@ -802,7 +803,7 @@ export async function generateWhodisReel({
       else if (elapsed < T_CLIP_END) stageMsg = "Capturing disguised voice & waveform...";
       else if (elapsed < T_SUSPENSE_END) stageMsg = "Building vote tally suspense...";
       else if (elapsed < T_REVEAL_END) stageMsg = "Dropping the reveal...";
-      else stageMsg = "Adding branded outro...";
+      else stageMsg = "Holding branded outro...";
       onProgress?.(pct, stageMsg);
 
       if (elapsed < T_TOTAL) {
