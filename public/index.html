@@ -2,34 +2,304 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>WHODIS</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>WHODIS — Voice Lab</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@600;700&display=swap" rel="stylesheet" />
   <style>
+    :root {
+      --bg: #0B0B0F;
+      --card: #13131B;
+      --border: #252535;
+      --text: #F4F4F8;
+      --muted: #8E8EA8;
+      --accent: #FF2E4C;
+      --accent-glow: rgba(255, 46, 76, 0.28);
+    }
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
     body {
       margin: 0;
       min-height: 100vh;
+      background-color: var(--bg);
+      background-image:
+        linear-gradient(rgba(255,255,255,0.03) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(255,255,255,0.03) 1px, transparent 1px);
+      background-size: 32px 32px;
+      color: var(--text);
+      font-family: "Inter", system-ui, sans-serif;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+    }
+    .shell {
+      width: 100%;
+      max-width: 420px;
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      padding: 24px;
+      box-shadow: 0 20px 60px rgba(0,0,0,0.55);
+    }
+    .badge {
+      display: inline-block;
+      font-size: 11px;
+      font-weight: 600;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      color: var(--accent);
+      background: rgba(255,46,76,0.12);
+      border: 1px solid rgba(255,46,76,0.3);
+      padding: 4px 10px;
+      border-radius: 999px;
+      margin-bottom: 10px;
+    }
+    h1 {
+      font-family: "Space Grotesk", sans-serif;
+      font-size: 30px;
+      margin: 0 0 6px;
+      letter-spacing: 0.04em;
+    }
+    h1 span { color: var(--accent); }
+    .sub {
+      margin: 0 0 22px;
+      color: var(--muted);
+      font-size: 14px;
+      line-height: 1.45;
+    }
+    .rec-btn {
+      width: 100%;
+      padding: 18px;
+      border: none;
+      border-radius: 14px;
+      background: var(--accent);
+      color: #fff;
+      font-family: "Space Grotesk", sans-serif;
+      font-size: 17px;
+      font-weight: 700;
+      cursor: pointer;
+      box-shadow: 0 8px 24px var(--accent-glow);
+      transition: transform 0.12s ease, opacity 0.15s ease;
+    }
+    .rec-btn:active { transform: scale(0.98); }
+    .rec-btn.recording {
+      background: #fff;
+      color: #0B0B0F;
+      animation: pulse 1s infinite;
+    }
+    @keyframes pulse {
+      0%, 100% { box-shadow: 0 0 0 0 rgba(255,46,76,0.6); }
+      50% { box-shadow: 0 0 0 12px rgba(255,46,76,0); }
+    }
+    .timer-bar {
+      height: 6px;
+      background: #1E1E2B;
+      border-radius: 999px;
+      margin: 14px 0 8px;
+      overflow: hidden;
+    }
+    .timer-fill {
+      height: 100%;
+      width: 0%;
+      background: var(--accent);
+      transition: width 0.1s linear;
+    }
+    .status {
+      font-size: 13px;
+      color: var(--muted);
+      min-height: 20px;
+      margin-bottom: 18px;
+    }
+    .grid {
       display: grid;
-      place-items: center;
-      background: #0B0B0F;
-      color: #F4F4F8;
-      font-family: system-ui, sans-serif;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+      margin-bottom: 12px;
+    }
+    .filter-btn {
+      background: #1A1A26;
+      border: 1px solid var(--border);
+      color: var(--text);
+      border-radius: 14px;
+      padding: 14px 12px;
+      text-align: left;
+      cursor: pointer;
+      transition: border-color 0.15s, background 0.15s;
+    }
+    .filter-btn:disabled {
+      opacity: 0.35;
+      cursor: not-allowed;
+    }
+    .filter-btn.active {
+      border-color: var(--accent);
+      background: rgba(255,46,76,0.12);
+    }
+    .filter-btn strong {
+      display: block;
+      font-family: "Space Grotesk", sans-serif;
+      font-size: 15px;
+      margin-bottom: 2px;
+    }
+    .filter-btn small {
+      color: var(--muted);
+      font-size: 12px;
+    }
+    .orig-btn {
+      width: 100%;
+      background: transparent;
+      border: 1px dashed var(--border);
+      color: var(--muted);
+      border-radius: 12px;
+      padding: 10px;
+      font-size: 13px;
+      cursor: pointer;
+      margin-bottom: 14px;
+    }
+    .orig-btn:disabled { opacity: 0.35; cursor: not-allowed; }
+    audio {
+      width: 100%;
+      height: 40px;
+      border-radius: 10px;
+    }
+    .meta {
+      margin-top: 10px;
+      font-size: 12px;
+      color: var(--muted);
       text-align: center;
+      min-height: 18px;
     }
-    .card {
-      background: #13131B;
-      border: 1px solid #262636;
-      padding: 2rem 2.5rem;
-      border-radius: 16px;
-    }
-    h1 { margin: 0 0 0.5rem; letter-spacing: 0.08em; }
-    span { color: #FF2E4C; }
-    p { margin: 0; color: #9A9AB0; }
   </style>
 </head>
 <body>
-  <div class="card">
+  <main class="shell">
+    <div class="badge">Step 2 · Audio Lab</div>
     <h1>WHO<span>DIS</span></h1>
-    <p>Server &amp; domain connected. Ready to build.</p>
-  </div>
+    <p class="sub">Record a 3–10 second line on your phone, then test each disguise to see if your own voice disappears.</p>
+
+    <button id="recBtn" class="rec-btn">Tap to Record (Max 10s)</button>
+    <div class="timer-bar"><div id="timerFill" class="timer-fill"></div></div>
+    <div id="status" class="status">Ready when you are.</div>
+
+    <div id="filterGrid" class="grid"></div>
+    <button id="origBtn" class="orig-btn" disabled>Play Unfiltered Original (Compare)</button>
+
+    <audio id="player" controls playsinline></audio>
+    <div id="meta" class="meta"></div>
+  </main>
+
+  <script type="module">
+    import { VOICE_FILTERS, getSupportedMimeType, warpAudioBlob } from "./audio.js";
+
+    const MAX_MS = 10000;
+    const recBtn = document.getElementById("recBtn");
+    const timerFill = document.getElementById("timerFill");
+    const statusEl = document.getElementById("status");
+    const filterGrid = document.getElementById("filterGrid");
+    const origBtn = document.getElementById("origBtn");
+    const player = document.getElementById("player");
+    const metaEl = document.getElementById("meta");
+
+    let mediaRecorder = null;
+    let stream = null;
+    let chunks = [];
+    let rawBlob = null;
+    let timerId = null;
+    let startTime = 0;
+    let activeUrl = null;
+
+    // Build filter buttons
+    VOICE_FILTERS.forEach((f) => {
+      const btn = document.createElement("button");
+      btn.className = "filter-btn";
+      btn.disabled = true;
+      btn.dataset.filter = f.id;
+      btn.innerHTML = `<strong>${f.emoji} ${f.label}</strong><small>${f.desc}</small>`;
+      btn.addEventListener("click", () => playFilter(f.id, btn));
+      filterGrid.appendChild(btn);
+    });
+
+    origBtn.addEventListener("click", () => playFilter("original", origBtn));
+
+    function setFilterButtonsEnabled(enabled) {
+      document.querySelectorAll(".filter-btn").forEach((b) => (b.disabled = !enabled));
+      origBtn.disabled = !enabled;
+    }
+
+    async function startRecording() {
+      try {
+        stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+        const mimeType = getSupportedMimeType();
+        mediaRecorder = mimeType
+          ? new MediaRecorder(stream, { mimeType })
+          : new MediaRecorder(stream);
+
+        chunks = [];
+        mediaRecorder.ondataavailable = (e) => {
+          if (e.data && e.data.size > 0) chunks.push(e.data);
+        };
+
+        mediaRecorder.onstop = () => {
+          rawBlob = new Blob(chunks, { type: mediaRecorder.mimeType || "audio/webm" });
+          stream.getTracks().forEach((t) => t.stop());
+          setFilterButtonsEnabled(true);
+          statusEl.textContent = "Recorded! Tap any disguise below to hear it.";
+          recBtn.textContent = "Record Again";
+          recBtn.classList.remove("recording");
+        };
+
+        mediaRecorder.start();
+        startTime = Date.now();
+        recBtn.textContent = "Stop Recording";
+        recBtn.classList.add("recording");
+        statusEl.textContent = "Listening... say a full sentence.";
+        setFilterButtonsEnabled(false);
+
+        timerId = setInterval(() => {
+          const elapsed = Date.now() - startTime;
+          const pct = Math.min(100, (elapsed / MAX_MS) * 100);
+          timerFill.style.width = `${pct}%`;
+          if (elapsed >= MAX_MS) stopRecording();
+        }, 50);
+      } catch (err) {
+        statusEl.textContent = `Mic error: ${err.message}`;
+      }
+    }
+
+    function stopRecording() {
+      clearInterval(timerId);
+      if (mediaRecorder && mediaRecorder.state === "recording") {
+        mediaRecorder.stop();
+      }
+    }
+
+    recBtn.addEventListener("click", () => {
+      if (mediaRecorder && mediaRecorder.state === "recording") {
+        stopRecording();
+      } else {
+        timerFill.style.width = "0%";
+        startRecording();
+      }
+    });
+
+    async function playFilter(filterId, clickedBtn) {
+      if (!rawBlob) return;
+      document.querySelectorAll(".filter-btn, .orig-btn").forEach((b) => b.classList.remove("active"));
+      clickedBtn.classList.add("active");
+      statusEl.textContent = `Applying ${filterId} disguise...`;
+
+      try {
+        const result = await warpAudioBlob(rawBlob, filterId);
+        if (activeUrl) URL.revokeObjectURL(activeUrl);
+        activeUrl = result.url;
+        player.src = activeUrl;
+        await player.play();
+        statusEl.textContent = `Playing: ${filterId.toUpperCase()}`;
+        metaEl.textContent = `Clip: ${result.duration}s · ${result.sizeKB} KB (WAV ready for multiplayer)`;
+      } catch (err) {
+        statusEl.textContent = `Filter error: ${err.message}`;
+      }
+    }
+  </script>
 </body>
 </html>
