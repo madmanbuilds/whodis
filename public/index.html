@@ -3,303 +3,612 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>WHODIS — Voice Lab</title>
+  <title>WHODIS — Anonymous Voice Party Game</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@600;700&display=swap" rel="stylesheet" />
-  <style>
-    :root {
-      --bg: #0B0B0F;
-      --card: #13131B;
-      --border: #252535;
-      --text: #F4F4F8;
-      --muted: #8E8EA8;
-      --accent: #FF2E4C;
-      --accent-glow: rgba(255, 46, 76, 0.28);
-    }
-    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
-    body {
-      margin: 0;
-      min-height: 100vh;
-      background-color: var(--bg);
-      background-image:
-        linear-gradient(rgba(255,255,255,0.03) 1px, transparent 1px),
-        linear-gradient(90deg, rgba(255,255,255,0.03) 1px, transparent 1px);
-      background-size: 32px 32px;
-      color: var(--text);
-      font-family: "Inter", system-ui, sans-serif;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      padding: 20px;
-    }
-    .shell {
-      width: 100%;
-      max-width: 420px;
-      background: var(--card);
-      border: 1px solid var(--border);
-      border-radius: 20px;
-      padding: 24px;
-      box-shadow: 0 20px 60px rgba(0,0,0,0.55);
-    }
-    .badge {
-      display: inline-block;
-      font-size: 11px;
-      font-weight: 600;
-      letter-spacing: 0.1em;
-      text-transform: uppercase;
-      color: var(--accent);
-      background: rgba(255,46,76,0.12);
-      border: 1px solid rgba(255,46,76,0.3);
-      padding: 4px 10px;
-      border-radius: 999px;
-      margin-bottom: 10px;
-    }
-    h1 {
-      font-family: "Space Grotesk", sans-serif;
-      font-size: 30px;
-      margin: 0 0 6px;
-      letter-spacing: 0.04em;
-    }
-    h1 span { color: var(--accent); }
-    .sub {
-      margin: 0 0 22px;
-      color: var(--muted);
-      font-size: 14px;
-      line-height: 1.45;
-    }
-    .rec-btn {
-      width: 100%;
-      padding: 18px;
-      border: none;
-      border-radius: 14px;
-      background: var(--accent);
-      color: #fff;
-      font-family: "Space Grotesk", sans-serif;
-      font-size: 17px;
-      font-weight: 700;
-      cursor: pointer;
-      box-shadow: 0 8px 24px var(--accent-glow);
-      transition: transform 0.12s ease, opacity 0.15s ease;
-    }
-    .rec-btn:active { transform: scale(0.98); }
-    .rec-btn.recording {
-      background: #fff;
-      color: #0B0B0F;
-      animation: pulse 1s infinite;
-    }
-    @keyframes pulse {
-      0%, 100% { box-shadow: 0 0 0 0 rgba(255,46,76,0.6); }
-      50% { box-shadow: 0 0 0 12px rgba(255,46,76,0); }
-    }
-    .timer-bar {
-      height: 6px;
-      background: #1E1E2B;
-      border-radius: 999px;
-      margin: 14px 0 8px;
-      overflow: hidden;
-    }
-    .timer-fill {
-      height: 100%;
-      width: 0%;
-      background: var(--accent);
-      transition: width 0.1s linear;
-    }
-    .status {
-      font-size: 13px;
-      color: var(--muted);
-      min-height: 20px;
-      margin-bottom: 18px;
-    }
-    .grid {
-      display: grid;
-      grid-template-columns: 1fr 1fr;
-      gap: 10px;
-      margin-bottom: 12px;
-    }
-    .filter-btn {
-      background: #1A1A26;
-      border: 1px solid var(--border);
-      color: var(--text);
-      border-radius: 14px;
-      padding: 14px 12px;
-      text-align: left;
-      cursor: pointer;
-      transition: border-color 0.15s, background 0.15s;
-    }
-    .filter-btn:disabled {
-      opacity: 0.35;
-      cursor: not-allowed;
-    }
-    .filter-btn.active {
-      border-color: var(--accent);
-      background: rgba(255,46,76,0.12);
-    }
-    .filter-btn strong {
-      display: block;
-      font-family: "Space Grotesk", sans-serif;
-      font-size: 15px;
-      margin-bottom: 2px;
-    }
-    .filter-btn small {
-      color: var(--muted);
-      font-size: 12px;
-    }
-    .orig-btn {
-      width: 100%;
-      background: transparent;
-      border: 1px dashed var(--border);
-      color: var(--muted);
-      border-radius: 12px;
-      padding: 10px;
-      font-size: 13px;
-      cursor: pointer;
-      margin-bottom: 14px;
-    }
-    .orig-btn:disabled { opacity: 0.35; cursor: not-allowed; }
-    audio {
-      width: 100%;
-      height: 40px;
-      border-radius: 10px;
-    }
-    .meta {
-      margin-top: 10px;
-      font-size: 12px;
-      color: var(--muted);
-      text-align: center;
-      min-height: 18px;
-    }
-  </style>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="./style.css" />
 </head>
 <body>
-  <main class="shell">
-    <div class="badge">Step 2 · Audio Lab</div>
-    <h1>WHO<span>DIS</span></h1>
-    <p class="sub">Record a 3–10 second line on your phone, then test each disguise to see if your own voice disappears.</p>
+  <!-- Reusable Custom WHODIS SVG Brand Mark -->
+  <svg width="0" height="0" style="position:absolute">
+    <defs>
+      <linearGradient id="whodisGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+        <stop offset="0%" stop-color="#FF2E4C" />
+        <stop offset="100%" stop-color="#FF6B3D" />
+      </linearGradient>
+      <symbol id="whodis-logo-mark" viewBox="0 0 64 64">
+        <rect x="3" y="3" width="58" height="58" rx="18" fill="#171722" stroke="url(#whodisGrad)" stroke-width="2.5" />
+        <!-- Incognito Mask Visor -->
+        <path d="M13 28C13 21.5 18.5 17 25 17H39C45.5 17 51 21.5 51 28V31C51 35 47.5 38 43.5 38H37.8C36 38 34.4 36.8 33.6 35.1L32.8 33.4C32.4 32.6 31.6 32.6 31.2 33.4L30.4 35.1C29.6 36.8 28 38 26.2 38H20.5C16.5 38 13 35 13 31V28Z" fill="url(#whodisGrad)" />
+        <!-- Soundwave Bars Inside Mask -->
+        <rect x="20" y="25" width="3.5" height="6" rx="1.75" fill="#0B0B0F" />
+        <rect x="26" y="22" width="3.5" height="12" rx="1.75" fill="#0B0B0F" />
+        <rect x="34.5" y="22" width="3.5" height="12" rx="1.75" fill="#0B0B0F" />
+        <rect x="40.5" y="25" width="3.5" height="6" rx="1.75" fill="#0B0B0F" />
+        <!-- Mic Tail / Question Accent -->
+        <path d="M24 46C27 48.5 37 48.5 40 46" stroke="#F4F4F8" stroke-width="3" stroke-linecap="round" opacity="0.9" />
+      </symbol>
+    </defs>
+  </svg>
 
-    <button id="recBtn" class="rec-btn">Tap to Record (Max 10s)</button>
-    <div class="timer-bar"><div id="timerFill" class="timer-fill"></div></div>
-    <div id="status" class="status">Ready when you are.</div>
+  <div class="app">
+    <!-- Top Bar (Shown Inside Room) -->
+    <header id="topbar" class="topbar hidden">
+      <a href="/" class="brand">
+        <svg class="brand-mark"><use href="#whodis-logo-mark" /></svg>
+        <div>
+          <span class="brand-word">whodis</span>
+          <span class="brand-tag">voice bluff</span>
+        </div>
+      </a>
+      <button id="copyTopPill" class="room-pill" title="Copy invite link">
+        <span class="dot"></span>
+        <span id="topRoomCode">----</span>
+      </button>
+    </header>
 
-    <div id="filterGrid" class="grid"></div>
-    <button id="origBtn" class="orig-btn" disabled>Play Unfiltered Original (Compare)</button>
+    <!-- VIEW 1: LANDING -->
+    <section id="viewHome" class="card">
+      <div class="hero-brand">
+        <svg class="brand-mark"><use href="#whodis-logo-mark" /></svg>
+        <h1 class="hero-title">whodis</h1>
+        <p class="hero-sub">Drop a link in the group chat. Warp your voice. Guess who actually said it.</p>
+      </div>
 
-    <audio id="player" controls playsinline></audio>
-    <div id="meta" class="meta"></div>
-  </main>
+      <div style="margin-bottom: 14px;">
+        <div class="section-label">Your Name</div>
+        <input id="nameInput" class="field" type="text" maxlength="18" placeholder="e.g. Nouman" autocomplete="off" />
+      </div>
+
+      <div id="inviteBanner" class="info-banner hidden">
+        You were invited to room <strong id="inviteCodeLabel"></strong>. Enter your name to jump in.
+      </div>
+
+      <button id="createBtn" class="btn btn-primary">Create New Room</button>
+
+      <div class="divider">or join a friend's room</div>
+
+      <div class="row">
+        <input id="codeInput" class="field code-input" type="text" maxlength="4" placeholder="CODE" autocomplete="off" />
+        <button id="joinBtn" class="btn btn-secondary">Join Room</button>
+      </div>
+    </section>
+
+    <!-- VIEW 2: LOBBY -->
+    <section id="viewLobby" class="card hidden">
+      <div class="code-box">
+        <div>
+          <div class="section-label" style="margin-bottom: 4px;">Room Code</div>
+          <div id="lobbyCode" class="code-big">----</div>
+        </div>
+        <button id="shareLinkBtn" class="btn btn-secondary btn-sm">Copy Invite Link</button>
+      </div>
+
+      <div class="section-label">
+        <span>Players in Lobby</span>
+        <span id="lobbyCount">0</span>
+      </div>
+      <div id="lobbyPlayers" class="player-grid"></div>
+
+      <div class="section-label">Prompt Deck</div>
+      <div id="deckGrid" class="option-grid"></div>
+
+      <div class="section-label">Voice Disguise Mode</div>
+      <div class="option-grid two">
+        <button id="modeLockedBtn" class="pill-btn">
+          🔒 Same Voice
+          <small>Harder to guess</small>
+        </button>
+        <button id="modeAnyBtn" class="pill-btn">
+          🎛️ Free Pick
+          <small>Choose your filter</small>
+        </button>
+      </div>
+
+      <div id="lobbyHostControls">
+        <button id="startRoundBtn" class="btn btn-primary" style="margin-bottom: 12px;">Start Round 1</button>
+      </div>
+      <div id="lobbyGuestMsg" class="status-line hidden" style="text-align:center;">
+        Waiting for the host to start the round...
+      </div>
+
+      <div class="teaser-card">
+        <div>
+          <strong>🎙️ Live Disguised Call · Coming Soon</strong>
+          <span id="liveCallText">Real-time masked group voice rooms (V2).</span>
+        </div>
+        <button id="wantLiveBtn" class="btn btn-secondary btn-sm">Want This</button>
+      </div>
+    </section>
+
+    <!-- VIEW 3: RECORDING -->
+    <section id="viewRecording" class="card hidden">
+      <div class="prompt-box">
+        <div style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
+          <span id="recRoundBadge" class="badge">Round 1</span>
+          <button id="rerollBtn" class="btn btn-secondary btn-sm hidden">🎲 New Prompt</button>
+        </div>
+        <div id="recPromptText" class="prompt-text">Loading prompt...</div>
+      </div>
+
+      <div id="lockedFilterBanner" class="section-label" style="margin-bottom: 12px;">
+        <span>Round Disguise</span>
+        <span id="lockedFilterName" class="badge">🐿️ Chipmunk</span>
+      </div>
+
+      <div id="freeFilterPicker" class="hidden">
+        <div class="section-label">Pick Your Disguise</div>
+        <div id="recFilterGrid" class="option-grid two"></div>
+      </div>
+
+      <button id="recBtn" class="btn btn-primary rec-btn">Tap to Record (Max 10s)</button>
+      <div class="timer-bar"><div id="timerFill" class="timer-fill"></div></div>
+      <div id="recStatus" class="status-line">Say your answer out loud—your voice gets disguised automatically.</div>
+
+      <div id="previewBox" class="hidden">
+        <audio id="previewPlayer" controls playsinline></audio>
+        <div class="row" style="margin-bottom: 14px;">
+          <button id="redoBtn" class="btn btn-secondary">Re-record</button>
+          <button id="sendClipBtn" class="btn btn-primary">Send Anonymously</button>
+        </div>
+      </div>
+
+      <div class="section-label">
+        <span>Submissions</span>
+        <span id="subCount">0/0</span>
+      </div>
+      <div id="recPlayers" class="player-grid"></div>
+
+      <button id="forceVoteBtn" class="btn btn-ghost hidden">Skip Waiting &amp; Start Voting →</button>
+    </section>
+
+    <!-- VIEW 4: VOTING -->
+    <section id="viewVoting" class="card hidden">
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px;">
+        <span id="voteProgressBadge" class="badge">Clip 1 / 1</span>
+        <span id="voteFilterBadge" class="badge green">🐿️ Chipmunk</span>
+      </div>
+
+      <div style="font-size:13px; color:var(--muted); margin-bottom:12px;">
+        Prompt: <strong id="votePromptText" style="color:var(--text);"></strong>
+      </div>
+
+      <div class="agent-stage">
+        <div class="section-label" style="justify-content:center; margin-bottom:0;">Anonymous Voice</div>
+        <div id="agentCodename" class="agent-name">AGENT 01</div>
+        <div id="eqBars" class="eq-bars">
+          <span></span><span></span><span></span><span></span><span></span>
+          <span></span><span></span><span></span><span></span><span></span>
+          <span></span><span></span><span></span><span></span>
+        </div>
+        <button id="playClipBtn" class="btn btn-primary">▶ Play Disguised Voice</button>
+        <audio id="voteAudio" playsinline class="hidden"></audio>
+      </div>
+
+      <div id="speakerWaitBanner" class="info-banner hidden">
+        🤫 That's your clip! Keep a straight face while everyone guesses.
+      </div>
+
+      <div id="voteSection">
+        <div class="section-label">
+          <span>Who actually said this?</span>
+          <span id="voteCountLabel">0 voted</span>
+        </div>
+        <div id="voteGrid" class="vote-grid"></div>
+      </div>
+
+      <button id="forceRevealBtn" class="btn btn-ghost hidden">Reveal Speaker Now →</button>
+    </section>
+
+    <!-- VIEW 5: REVEAL -->
+    <section id="viewReveal" class="card hidden">
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px;">
+        <span id="revealCodename" class="badge">AGENT 01</span>
+        <span id="revealPointsBadge" class="badge green">Fooled 0</span>
+      </div>
+
+      <div class="reveal-hero">
+        <div style="font-size:12px; text-transform:uppercase; letter-spacing:0.12em; color:var(--muted);">It was actually</div>
+        <div id="revealSpeakerName" class="reveal-name">Name</div>
+        <div id="revealSubtext" style="font-size:13px; color:var(--muted);"></div>
+      </div>
+
+      <div class="row" style="margin-bottom:14px;">
+        <button id="replayRevealBtn" class="btn btn-secondary">🔊 Replay Clip</button>
+        <button id="reelSoonBtn" class="btn btn-secondary">🎬 9:16 Reel (Next)</button>
+      </div>
+      <audio id="revealAudio" playsinline class="hidden"></audio>
+
+      <div class="section-label">How the room voted</div>
+      <div id="revealBreakdown" style="margin-bottom:16px;"></div>
+
+      <button id="nextClipBtn" class="btn btn-primary hidden">Next Clip →</button>
+      <div id="revealGuestMsg" class="status-line hidden" style="text-align:center;">
+        Waiting for host to continue...
+      </div>
+    </section>
+
+    <!-- VIEW 6: SCOREBOARD -->
+    <section id="viewScoreboard" class="card hidden">
+      <div style="text-align:center; margin-bottom:16px;">
+        <span id="scoreRoundBadge" class="badge">After Round 1</span>
+        <h2 style="font-family:'Space Grotesk',sans-serif; margin:8px 0 4px;">Scoreboard</h2>
+        <div style="font-size:13px; color:var(--muted);">+100 for catching a voice · +50 per friend you fool</div>
+      </div>
+
+      <div id="leaderboardList" style="margin-bottom:16px;"></div>
+
+      <div id="scoreHostControls" class="hidden">
+        <input id="customPromptInput" class="field" type="text" maxlength="140" placeholder="Optional: write your own custom prompt..." style="margin-bottom:10px;" />
+        <button id="nextRoundBtn" class="btn btn-primary" style="margin-bottom:8px;">Start Next Round</button>
+        <button id="backLobbyBtn" class="btn btn-ghost">Back to Lobby Settings</button>
+      </div>
+      <div id="scoreGuestMsg" class="status-line hidden" style="text-align:center;">
+        Waiting for host to start the next round...
+      </div>
+    </section>
+  </div>
+
+  <div id="toast" class="toast">Copied!</div>
 
   <script type="module">
     import { VOICE_FILTERS, getSupportedMimeType, warpAudioBlob } from "./audio.js";
 
-    const MAX_MS = 10000;
-    const recBtn = document.getElementById("recBtn");
-    const timerFill = document.getElementById("timerFill");
-    const statusEl = document.getElementById("status");
-    const filterGrid = document.getElementById("filterGrid");
-    const origBtn = document.getElementById("origBtn");
-    const player = document.getElementById("player");
-    const metaEl = document.getElementById("meta");
+    const $ = (id) => document.getElementById(id);
+    const filterMap = Object.fromEntries(VOICE_FILTERS.map((f) => [f.id, f]));
 
+    // Persistent nickname across visits; per-tab playerId so multi-tab testing works cleanly
+    let playerId = sessionStorage.getItem("whodis_pid") || "";
+    const savedName = localStorage.getItem("whodis_name") || "";
+    $("nameInput").value = savedName;
+
+    let ws = null;
+    let pingTimer = null;
+    let currentRoom = "";
+    let state = null;
+    let lastPhaseKey = "";
+    let lastLoadedVoteClipId = "";
+    let lastLoadedRevealClipId = "";
+
+    // Recording state
+    const MAX_REC_MS = 10000;
     let mediaRecorder = null;
-    let stream = null;
-    let chunks = [];
-    let rawBlob = null;
-    let timerId = null;
-    let startTime = 0;
-    let activeUrl = null;
+    let micStream = null;
+    let recChunks = [];
+    let recTimer = null;
+    let recStart = 0;
+    let rawRecordedBlob = null;
+    let warpedClipBlob = null;
+    let warpedPreviewUrl = null;
+    let chosenFilter = "chipmunk";
+    let sentThisRound = false;
+    let votedLiveCall = false;
 
-    // Build filter buttons
-    VOICE_FILTERS.forEach((f) => {
-      const btn = document.createElement("button");
-      btn.className = "filter-btn";
-      btn.disabled = true;
-      btn.dataset.filter = f.id;
-      btn.innerHTML = `<strong>${f.emoji} ${f.label}</strong><small>${f.desc}</small>`;
-      btn.addEventListener("click", () => playFilter(f.id, btn));
-      filterGrid.appendChild(btn);
-    });
-
-    origBtn.addEventListener("click", () => playFilter("original", origBtn));
-
-    function setFilterButtonsEnabled(enabled) {
-      document.querySelectorAll(".filter-btn").forEach((b) => (b.disabled = !enabled));
-      origBtn.disabled = !enabled;
+    function showToast(msg) {
+      const t = $("toast");
+      t.textContent = msg;
+      t.classList.add("show");
+      clearTimeout(showToast._t);
+      showToast._t = setTimeout(() => t.classList.remove("show"), 2200);
     }
 
-    async function startRecording() {
+    function escapeHtml(str) {
+      return String(str).replace(/[&<>"']/g, (m) => ({
+        "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
+      }[m]));
+    }
+
+    function send(payload) {
+      if (ws && ws.readyState === WebSocket.OPEN) {
+        ws.send(JSON.stringify(payload));
+      }
+    }
+
+    // Check if URL has ?room=XXXX
+    const urlParams = new URLSearchParams(window.location.search);
+    const inviteCode = (urlParams.get("room") || "").toUpperCase().replace(/[^A-Z]/g, "").slice(0, 4);
+    if (inviteCode.length === 4) {
+      $("codeInput").value = inviteCode;
+      $("inviteCodeLabel").textContent = inviteCode;
+      $("inviteBanner").classList.remove("hidden");
+    }
+
+    async function shareInvite() {
+      if (!currentRoom) return;
+      const inviteUrl = `${window.location.origin}/?room=${currentRoom}`;
       try {
-        stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+        if (navigator.share) {
+          await navigator.share({
+            title: "Play WHODIS",
+            text: `Join my WHODIS voice bluff room (${currentRoom}):`, url: inviteUrl }); return; } } catch {} try { await navigator.clipboard.writeText(inviteUrl); showToast("Invite link copied!"); } catch { prompt("Copy this room link:", inviteUrl); } }  $("copyTopPill").addEventListener("click", shareInvite); $("shareLinkBtn").addEventListener("click", shareInvite);  function connectToRoom(code, name) { currentRoom = code.toUpperCase(); localStorage.setItem("whodis_name", name); window.history.replaceState({}, "", `/?room=${currentRoom}`);
+
+      if (ws) {
+        try { ws.close(); } catch {}
+      }
+      clearInterval(pingTimer);
+
+      const proto = window.location.protocol === "https:" ? "wss:" : "ws:";
+      ws = new WebSocket(`${proto}//${window.location.host}/api/room/${currentRoom}/ws`);  ws.addEventListener("open", () => { send({ type: "join", name, playerId }); pingTimer = setInterval(() => send({ type: "ping" }), 25000); });  ws.addEventListener("message", (ev) => { let msg; try { msg = JSON.parse(ev.data); } catch { return; }  if (msg.type === "joined") { playerId = msg.playerId; sessionStorage.setItem("whodis_pid", playerId); $("topbar").classList.remove("hidden"); $("topRoomCode").textContent = msg.code; } else if (msg.type === "state") { state = msg; renderState(); } else if (msg.type === "error") { showToast(msg.message \vert{}\vert{} "Room error"); } });  ws.addEventListener("close", () => { clearInterval(pingTimer); if (currentRoom) { setTimeout(() => { if (currentRoom && (!ws \vert{}\vert{} ws.readyState === WebSocket.CLOSED)) { connectToRoom(currentRoom, localStorage.getItem("whodis_name") \vert{}\vert{} "Player"); } }, 2000); } }); }  function getCleanName() { const n = $("nameInput").value.trim(); if (!n) { showToast("Enter your name first!"); $("nameInput").focus(); return null; } return n; }  $("createBtn").addEventListener("click", async () => { const name = getCleanName(); if (!name) return; $("createBtn").disabled = true; try { const res = await fetch("/api/rooms", { method: "POST" }); const data = await res.json(); connectToRoom(data.code, name); } catch { showToast("Could not create room."); } finally { $("createBtn").disabled = false; } });  $("joinBtn").addEventListener("click", () => { const name = getCleanName(); if (!name) return; const code = $("codeInput").value.trim().toUpperCase().replace(/[^A-Z]/g, ""); if (code.length !== 4) { showToast("Enter a 4-letter room code."); $("codeInput").focus(); return; } connectToRoom(code, name); });  // Lobby controls $("modeLockedBtn").addEventListener("click", () => { send({ type: "update_settings", voiceMode: "locked" }); }); $("modeAnyBtn").addEventListener("click", () => { send({ type: "update_settings", voiceMode: "any" }); }); $("startRoundBtn").addEventListener("click", () => { send({ type: "start_round" }); }); $("wantLiveBtn").addEventListener("click", () => { if (votedLiveCall) return; votedLiveCall = true; send({ type: "want_live_call" }); showToast("Vote logged for Live Disguised Call!"); });  // Recording phase controls $("rerollBtn").addEventListener("click", () => send({ type: "reroll_prompt" })); $("forceVoteBtn").addEventListener("click", () => send({ type: "start_voting" }));  function resetRecorderUI() { stopRecordingNow(); rawRecordedBlob = null; warpedClipBlob = null; sentThisRound = false; if (warpedPreviewUrl) { URL.revokeObjectURL(warpedPreviewUrl); warpedPreviewUrl = null; } $("timerFill").style.width = "0\%"; $("previewBox").classList.add("hidden"); $("recBtn").classList.remove("hidden", "recording"); $("recBtn").disabled = false; $("recBtn").textContent = "Tap to Record (Max 10s)"; $("sendClipBtn").disabled = false; $("sendClipBtn").textContent = "Send Anonymously"; $("recStatus").textContent = "Say your answer out loud—your voice gets disguised automatically."; }  function stopRecordingNow() { clearInterval(recTimer); if (mediaRecorder && mediaRecorder.state === "recording") { mediaRecorder.stop(); } if (micStream) { micStream.getTracks().forEach((t) => t.stop()); micStream = null; } }  async function processRecordedClip() { if (!rawRecordedBlob) return; const activeFilter = state && state.roundFilter !== "any" ? state.roundFilter : chosenFilter; $("recStatus").textContent = `Applying ${filterMap[activeFilter]?.label || activeFilter} disguise...`;
+      $("sendClipBtn").disabled = true;
+      try {
+        const result = await warpAudioBlob(rawRecordedBlob, activeFilter);
+        warpedClipBlob = result.blob;
+        if (warpedPreviewUrl) URL.revokeObjectURL(warpedPreviewUrl);
+        warpedPreviewUrl = result.url;
+        $("previewPlayer").src = warpedPreviewUrl;
+        $("previewBox").classList.remove("hidden");
+        $("recBtn").classList.add("hidden");
+        $("sendClipBtn").disabled = false;
+        $("recStatus").textContent = `Disguise ready (${result.duration}s). Preview it or send!`;
+      } catch (err) {
+        $("recStatus").textContent = `Audio error: ${err.message}. Try recording again.`;
+        $("recBtn").classList.remove("hidden");
+      }
+    }
+
+    $("recBtn").addEventListener("click", async () => {
+      if (mediaRecorder && mediaRecorder.state === "recording") {
+        stopRecordingNow();
+        return;
+      }
+      try {
+        micStream = await navigator.mediaDevices.getUserMedia({ audio: true });
         const mimeType = getSupportedMimeType();
         mediaRecorder = mimeType
-          ? new MediaRecorder(stream, { mimeType })
-          : new MediaRecorder(stream);
-
-        chunks = [];
+          ? new MediaRecorder(micStream, { mimeType })
+          : new MediaRecorder(micStream);
+        recChunks = [];
         mediaRecorder.ondataavailable = (e) => {
-          if (e.data && e.data.size > 0) chunks.push(e.data);
+          if (e.data && e.data.size > 0) recChunks.push(e.data);
         };
-
         mediaRecorder.onstop = () => {
-          rawBlob = new Blob(chunks, { type: mediaRecorder.mimeType || "audio/webm" });
-          stream.getTracks().forEach((t) => t.stop());
-          setFilterButtonsEnabled(true);
-          statusEl.textContent = "Recorded! Tap any disguise below to hear it.";
-          recBtn.textContent = "Record Again";
-          recBtn.classList.remove("recording");
+          rawRecordedBlob = new Blob(recChunks, { type: mediaRecorder.mimeType || "audio/webm" });
+          $("recBtn").classList.remove("recording");
+          $("recBtn").textContent = "Tap to Record (Max 10s)";
+          if (micStream) {
+            micStream.getTracks().forEach((t) => t.stop());
+            micStream = null;
+          }
+          processRecordedClip();
         };
 
         mediaRecorder.start();
-        startTime = Date.now();
-        recBtn.textContent = "Stop Recording";
-        recBtn.classList.add("recording");
-        statusEl.textContent = "Listening... say a full sentence.";
-        setFilterButtonsEnabled(false);
+        recStart = Date.now();
+        $("timerFill").style.width = "0%";
+        $("recBtn").classList.add("recording");
+        $("recBtn").textContent = "Stop Recording";
+        $("recStatus").textContent = "Listening... speak clearly!";
 
-        timerId = setInterval(() => {
-          const elapsed = Date.now() - startTime;
-          const pct = Math.min(100, (elapsed / MAX_MS) * 100);
-          timerFill.style.width = `${pct}%`;
-          if (elapsed >= MAX_MS) stopRecording();
-        }, 50);
+        recTimer = setInterval(() => {
+          const elapsed = Date.now() - recStart;
+          $("timerFill").style.width = `${Math.min(100, (elapsed / MAX_REC_MS) * 100)}%`;
+          if (elapsed >= MAX_REC_MS) stopRecordingNow();
+        }, 60);
       } catch (err) {
-        statusEl.textContent = `Mic error: ${err.message}`;
-      }
-    }
-
-    function stopRecording() {
-      clearInterval(timerId);
-      if (mediaRecorder && mediaRecorder.state === "recording") {
-        mediaRecorder.stop();
-      }
-    }
-
-    recBtn.addEventListener("click", () => {
-      if (mediaRecorder && mediaRecorder.state === "recording") {
-        stopRecording();
-      } else {
-        timerFill.style.width = "0%";
-        startRecording();
+        $("recStatus").textContent = `Mic blocked: ${err.message}`; } });  $("redoBtn").addEventListener("click", () => { resetRecorderUI(); });  $("sendClipBtn").addEventListener("click", async () => { if (!warpedClipBlob \vert{}\vert{} !currentRoom \vert{}\vert{} !playerId) return; const activeFilter = state && state.roundFilter !== "any" ? state.roundFilter : chosenFilter; $("sendClipBtn").disabled = true; $("sendClipBtn").textContent = "Sending..."; try { const res = await fetch( `/api/room/${currentRoom}/clip?playerId=${encodeURIComponent(playerId)}&filter=${encodeURIComponent(activeFilter)}`,
+          {
+            method: "POST",
+            headers: { "Content-Type": "audio/wav" },
+            body: warpedClipBlob
+          }
+        );
+        if (!res.ok) throw new Error("Upload failed");
+        sentThisRound = true;
+        $("previewBox").classList.add("hidden");
+        $("recBtn").classList.add("hidden");
+        $("recStatus").textContent = "✅ Clip locked in! Waiting for everyone else...";
+      } catch (err) {
+        showToast("Upload failed—try sending again.");
+        $("sendClipBtn").disabled = false;
+        $("sendClipBtn").textContent = "Send Anonymously";
       }
     });
 
-    async function playFilter(filterId, clickedBtn) {
-      if (!rawBlob) return;
-      document.querySelectorAll(".filter-btn, .orig-btn").forEach((b) => b.classList.remove("active"));
-      clickedBtn.classList.add("active");
-      statusEl.textContent = `Applying ${filterId} disguise...`;
-
+    // Voting audio playback
+    const voteAudio = $("voteAudio");
+    $("playClipBtn").addEventListener("click", async () => {
       try {
-        const result = await warpAudioBlob(rawBlob, filterId);
-        if (activeUrl) URL.revokeObjectURL(activeUrl);
-        activeUrl = result.url;
-        player.src = activeUrl;
-        await player.play();
-        statusEl.textContent = `Playing: ${filterId.toUpperCase()}`;
-        metaEl.textContent = `Clip: ${result.duration}s · ${result.sizeKB} KB (WAV ready for multiplayer)`;
-      } catch (err) {
-        statusEl.textContent = `Filter error: ${err.message}`;
+        if (!voteAudio.paused) {
+          voteAudio.pause();
+          voteAudio.currentTime = 0;
+          return;
+        }
+        voteAudio.currentTime = 0;
+        await voteAudio.play();
+      } catch {
+        showToast("Tap again to play audio.");
       }
+    });
+
+    voteAudio.addEventListener("play", () => {
+      $("eqBars").classList.add("playing");
+      $("playClipBtn").textContent = "■ Stop Playback";
+    });
+    const resetVotePlayBtn = () => {
+      $("eqBars").classList.remove("playing");
+      $("playClipBtn").textContent = "▶ Play Disguised Voice";
+    };
+    voteAudio.addEventListener("pause", resetVotePlayBtn);
+    voteAudio.addEventListener("ended", resetVotePlayBtn);
+
+    $("forceRevealBtn").addEventListener("click", () => send({ type: "force_reveal" }));
+
+    // Reveal controls
+    const revealAudio = $("revealAudio");
+    $("replayRevealBtn").addEventListener("click", async () => {
+      try {
+        revealAudio.currentTime = 0;
+        await revealAudio.play();
+      } catch {}
+    });
+    $("reelSoonBtn").addEventListener("click", () => {
+      showToast("9:16 Auto-Reel exporter is Step 5—coming right up!");
+    });
+    $("nextClipBtn").addEventListener("click", () => send({ type: "next_clip" }));
+
+    // Scoreboard controls
+    $("nextRoundBtn").addEventListener("click", () => {
+      const customPrompt = $("customPromptInput").value.trim();
+      $("customPromptInput").value = "";
+      send({ type: "start_round", customPrompt });
+    });
+    $("backLobbyBtn").addEventListener("click", () => send({ type: "back_to_lobby" }));
+
+    function renderPlayerChips(container, players, mode) {
+      container.innerHTML = players.map((p) => {
+        const isMe = p.id === playerId;
+        const doneClass = (mode === "sub" && p.submitted) || (mode === "vote" && p.voted) ? "done" : "";
+        const offClass = !p.connected ? "offline" : "";
+        const statusMark = mode === "sub" ? (p.submitted ? " ✓" : "") : "";
+        const crown = p.isHost ? " 👑" : "";
+        return `
+          <div class="player-chip ${doneClass}${offClass}">
+            <span class="avatar" style="background:${p.color}">${escapeHtml(p.name[0].toUpperCase())}</span>
+            <span>${escapeHtml(p.name)}${isMe ? " (You)" : ""}${crown}${statusMark}</span>
+          </div>
+        `;
+      }).join("");
     }
-  </script>
-</body>
-</html>
+
+    function renderState() {
+      if (!state) return;
+      const isHost = state.hostId === playerId;
+
+      // Hide all views, show current phase
+      ["viewHome", "viewLobby", "viewRecording", "viewVoting", "viewReveal", "viewScoreboard"].forEach((id) => {
+        $(id).classList.add("hidden");
+      });
+
+      const phaseViewMap = {
+        lobby: "viewLobby",
+        recording: "viewRecording",
+        voting: "viewVoting",
+        reveal: "viewReveal",
+        scoreboard: "viewScoreboard"
+      };
+      $(phaseViewMap[state.phase] || "viewLobby").classList.remove("hidden");
+
+      // Detect entering a brand-new recording round
+      const phaseKey = `${state.phase}_${state.roundNumber}`; if (phaseKey !== lastPhaseKey) { lastPhaseKey = phaseKey; if (state.phase === "recording") { resetRecorderUI(); } if (state.phase !== "voting") { voteAudio.pause(); } if (state.phase !== "reveal") { revealAudio.pause(); } }  if (state.phase === "lobby") { $("lobbyCode").textContent = state.code; const connected = state.players.filter((p) => p.connected); $("lobbyCount").textContent = `${connected.length} online`;
+        renderPlayerChips($("lobbyPlayers"), state.players, "lobby");
+
+        $("deckGrid").innerHTML = state.decks.map((d) => `
+          <button class="pill-btn ${state.deck === d.id ? "active" : ""}" data-deck="${d.id}" ${!isHost ? "disabled" : ""}>
+            ${d.emoji}${escapeHtml(d.label)}
+          </button>
+        `).join("");
+        if (isHost) {
+          $("deckGrid").querySelectorAll("button").forEach((b) => {
+            b.addEventListener("click", () => send({ type: "update_settings", deck: b.dataset.deck }));
+          });
+        }
+
+        $("modeLockedBtn").classList.toggle("active", state.voiceMode === "locked");
+        $("modeAnyBtn").classList.toggle("active", state.voiceMode === "any");
+        $("modeLockedBtn").disabled = !isHost;
+        $("modeAnyBtn").disabled = !isHost;
+
+        $("lobbyHostControls").classList.toggle("hidden", !isHost);
+        $("lobbyGuestMsg").classList.toggle("hidden", isHost);
+        $("startRoundBtn").textContent = state.soloTest
+          ? "Start Solo Test Round"
+          : `Start Round ${state.roundNumber + 1}`;
+
+        $("liveCallText").textContent = state.liveCallVotes > 0
+          ? `${state.liveCallVotes} player${state.liveCallVotes > 1 ? "s" : ""} voted for this!`
+          : "Real-time masked group voice rooms (V2).";
+        $("wantLiveBtn").textContent = votedLiveCall ? "Voted ✓" : "Want This";
+        $("wantLiveBtn").disabled = votedLiveCall;
+      }
+
+      if (state.phase === "recording") {
+        $("recRoundBadge").textContent = `Round ${state.roundNumber}`;
+        $("recPromptText").textContent = state.prompt;
+        $("rerollBtn").classList.toggle("hidden", !isHost);
+
+        const isFreePick = state.roundFilter === "any";
+        $("lockedFilterBanner").classList.toggle("hidden", isFreePick);
+        $("freeFilterPicker").classList.toggle("hidden", !isFreePick);
+
+        if (!isFreePick) {
+          const f = filterMap[state.roundFilter] || VOICE_FILTERS[0];
+          $("lockedFilterName").textContent = `${f.emoji}${f.label}`;
+        } else {
+          $("recFilterGrid").innerHTML = VOICE_FILTERS.map((f) => `
+            <button class="pill-btn ${chosenFilter === f.id ? "active" : ""}" data-fid="${f.id}">
+              ${f.emoji}${f.label}
+              <small>${f.desc}</small>
+            </button>
+          `).join("");
+          $("recFilterGrid").querySelectorAll("button").forEach((b) => {
+            b.addEventListener("click", () => {
+              chosenFilter = b.dataset.fid;
+              renderState();
+              if (rawRecordedBlob && !sentThisRound) processRecordedClip();
+            });
+          });
+        }
+
+        const connected = state.players.filter((p) => p.connected);
+        const submittedCount = state.players.filter((p) => p.submitted).length;
+        $("subCount").textContent = `${submittedCount}/${connected.length}`; renderPlayerChips($("recPlayers"), state.players, "sub"); $("forceVoteBtn").classList.toggle("hidden", !isHost \vert{}\vert{} submittedCount === 0); }  if (state.phase === "voting" && state.activeClip) { const clip = state.activeClip; const f = filterMap[clip.filter] \vert{}\vert{} VOICE_FILTERS[0];  $("voteProgressBadge").textContent = `Clip ${state.clipProgress.index} / ${state.clipProgress.total}`; $("voteFilterBadge").textContent = `${f.emoji} ${f.label}`; $("votePromptText").textContent = state.prompt; $("agentCodename").textContent = clip.codename;  // Only reload audio src when clip actually changes (prevents restart on vote updates) if (lastLoadedVoteClipId !== clip.clipId) { lastLoadedVoteClipId = clip.clipId; voteAudio.src = clip.clipUrl; voteAudio.load(); resetVotePlayBtn(); }  $("speakerWaitBanner").classList.toggle("hidden", clip.canVote); $("voteSection").classList.toggle("hidden", !clip.canVote);  const votedCount = state.players.filter((p) => p.voted).length; $("voteCountLabel").textContent = `${votedCount} voted`;
+
+        $("voteGrid").innerHTML = state.players.map((p) => `
+          <button class="vote-btn ${clip.myVote === p.id ? "selected" : ""}" data-suspect="${p.id}" ${!clip.canVote ? "disabled" : ""}>
+            <span class="avatar" style="background:${p.color}">${escapeHtml(p.name[0].toUpperCase())}</span>
+            <span>${escapeHtml(p.name)}</span>
+          </button>
+        `).join("");
+
+        $("voteGrid").querySelectorAll("button").forEach((b) => {
+          b.addEventListener("click", () => send({ type: "cast_vote", suspectId: b.dataset.suspect }));
+        });
+
+        $("forceRevealBtn").classList.toggle("hidden", !isHost);
+      }
+
+      if (state.phase === "reveal" && state.reveal) {
+        const r = state.reveal;
+        $("revealCodename").textContent = r.codename;
+        $("revealPointsBadge").textContent = r.fooledCount > 0
+          ? `Fooled ${r.fooledCount} (+${r.fooledCount * 50})`
+          : "Busted!";
+        $("revealSpeakerName").textContent = r.speakerName;
+        $("revealSubtext").textContent = r.topGuess
+          ? `Most guessed: ${r.topGuess.suspectName} (${r.topGuess.pct}%)`
+          : "No votes cast this clip.";
+
+        if (lastLoadedRevealClipId !== r.clipId) {
+          lastLoadedRevealClipId = r.clipId;
+          revealAudio.src = r.clipUrl;
+          revealAudio.load();
+        }
+
+        if (r.breakdown.length === 0) {
+          $("revealBreakdown").innerHTML = `<div class="status-line">Nobody voted in time.</div>`;
+        } else {
+          $("revealBreakdown").innerHTML = r.breakdown.map((b) => `
+            <div class="bar-row ${b.isCorrect ? "correct" : ""}">
+              <div class="bar-top">
+                <span>${escapeHtml(b.suspectName)}${b.isCorrect ? "✅" : ""}</span>
+                <span>${b.pct}\% (${b.count})</span>
+              </div>
+              <div class="bar-track"><div class="bar-fill" style="width:${b.pct}%"></div></div>
+              <div class="bar-voters">Guessed by: ${escapeHtml(b.voters.join(", "))}</div>
+            </div>
+          `).join("");
+        }
+
+        const moreClips = state.clipProgress && state.clipProgress.index < state.clipProgress.total;
+        $("nextClipBtn").classList.toggle("hidden", !isHost);
+        $("nextClipBtn").textContent = moreClips ? "Next Clip →" : "See Scoreboard →";
+        $("revealGuestMsg").classList.toggle("hidden", isHost);
+      }
+
+      if (state.phase === "scoreboard") {
+        $("scoreRoundBadge").textContent = `After Round ${state.roundNumber}`;
+        const ranked = [...state.players].sort((a, b) => b.score - a.score);
+        $("leaderboardList").innerHTML = ranked.map((p, idx) => `
+          <div class="leader-row ${idx === 0 ? "first" : ""}">
+            <div class="leader-left">
