@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64">
+  <defs>
+    <linearGradient id="whodisGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#FF2E4C" />
+      <stop offset="100%" stop-color="#FF6B3D" />
+    </linearGradient>
+  </defs>
+  
+        <g transform="translate(0,0)">
+          <rect x="3" y="3" width="58" height="58" rx="18" fill="#171722" stroke="url(#whodisGrad)" stroke-width="2.5" />
+          <path d="M13 28C13 21.5 18.5 17 25 17H39C45.5 17 51 21.5 51 28V31C51 35 47.5 38 43.5 38H37.8C36 38 34.4 36.8 33.6 35.1L32.8 33.4C32.4 32.6 31.6 32.6 31.2 33.4L30.4 35.1C29.6 36.8 28 38 26.2 38H20.5C16.5 38 13 35 13 31V28Z" fill="url(#whodisGrad)" />
+          <rect x="20" y="25" width="3.5" height="6" rx="1.75" fill="#0B0B0F" />
+          <rect x="26" y="22" width="3.5" height="12" rx="1.75" fill="#0B0B0F" />
+          <rect x="34.5" y="22" width="3.5" height="12" rx="1.75" fill="#0B0B0F" />
+          <rect x="40.5" y="25" width="3.5" height="6" rx="1.75" fill="#0B0B0F" />
+          <path d="M24 46C27 48.5 37 48.5 40 46" stroke="#F4F4F8" stroke-width="3" stroke-linecap="round" fill="none" />
+        </g>
+      
+</svg>
