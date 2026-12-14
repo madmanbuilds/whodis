@@ -64,6 +64,35 @@
       background: #0B0B0F;
       object-fit: contain;
     }
+    .app-footer {
+      text-align: center;
+      font-size: 12px;
+      color: var(--muted);
+      padding: 6px 0 4px;
+      opacity: 0.78;
+    }
+    .app-footer a {
+      color: var(--text);
+      text-decoration: none;
+      font-weight: 600;
+      transition: color 0.15s;
+    }
+    .app-footer a:hover {
+      color: var(--accent);
+    }
+    .tip-bar {
+      margin-top: 14px;
+      padding-top: 12px;
+      border-top: 1px solid var(--border);
+      text-align: center;
+      font-size: 13px;
+      color: var(--muted);
+    }
+    .tip-bar a {
+      color: #FFD97A;
+      text-decoration: none;
+      font-weight: 700;
+    }
   </style>
 </head>
 <body>
@@ -113,7 +142,7 @@
 
       <div style="margin-bottom: 14px;">
         <div class="section-label">Your Nickname</div>
-        <input id="nameInput" class="field" type="text" maxlength="18" placeholder="e.g. Madman" autocomplete="off" />
+        <input id="nameInput" class="field" type="text" maxlength="18" placeholder="e.g. madman" autocomplete="off" />
       </div>
 
       <div id="inviteBanner" class="info-banner hidden">
@@ -304,7 +333,16 @@
       <div id="scoreGuestMsg" class="status-line hidden" style="text-align:center;">
         Waiting for host to start the next round...
       </div>
+
+      <div class="tip-bar">
+        Had a laugh? <a href="https://ko-fi.com/madmanbuilds" target="_blank" rel="noopener">Fuel the servers ☕</a>
+      </div>
     </section>
+
+    <footer class="app-footer">
+      built by <a href="https://madmanbuilds.com" target="_blank" rel="noopener">@madmanbuilds</a> ·
+      <a href="https://ko-fi.com/madmanbuilds" target="_blank" rel="noopener">☕ fuel the servers</a>
+    </footer>
   </div>
 
   <!-- 9:16 Auto-Reel Export Modal -->
