@@ -6,6 +6,8 @@ const COLORS = [
   "#A855F7", "#EC4899", "#EAB308", "#06B6D4"
 ];
 
+const EMPTY_ROOM_TTL_MS = 3 * 60 * 1000; // 3-min grace window for refreshes when empty
+
 const DECKS = {
   chaotic: {
     label: "Chaotic",
@@ -78,26 +80,54 @@ export class WhodisRoom extends DurableObject {
   constructor(ctx, env) {
     super(ctx, env);
     this.code = "";
-    this.phase = "lobby"; // lobby | recording | voting | reveal | scoreboard
+    this.created = false;
+    this.lastActivity = 0;
+
+    this.phase = "lobby";
     this.deck = "chaotic";
-    this.voiceMode = "locked"; // locked (all same filter) | any (player picks)
+    this.voiceMode = "locked";
     this.roundNumber = 0;
     this.prompt = "";
     this.roundFilter = "chipmunk";
     this.usedPrompts = new Set();
 
-    this.players = new Map();     // playerId -> { id, name, color, score, connected, joinedAt }
-    this.sockets = new Map();     // ws -> playerId
-    this.playerSockets = new Map(); // playerId -> ws
+    this.players = new Map();
+    this.sockets = new Map();
+    this.playerSockets = new Map();
     this.hostId = null;
 
-    this.clips = new Map();       // clipId -> ArrayBuffer (in-memory only, auto-wiped)
-    this.submissions = new Map(); // playerId -> { clipId, playerId, filter }
-    this.roundClips = [];         // [{ clipId, playerId, codename, filter }]
+    this.clips = new Map();
+    this.submissions = new Map();
+    this.roundClips = [];
     this.clipIndex = 0;
-    this.votes = {};              // voterId -> suspectId
+    this.votes = {};
     this.lastReveal = null;
     this.liveCallInterest = new Set();
+  }
+
+  isRoomActive() {
+    if (!this.created) return false;
+    if (this.getConnectedPlayers().length > 0) return true;
+    return Date.now() - this.lastActivity < EMPTY_ROOM_TTL_MS;
+  }
+
+  resetRoomData() {
+    this.phase = "lobby";
+    this.deck = "chaotic";
+    this.voiceMode = "locked";
+    this.roundNumber = 0;
+    this.prompt = "";
+    this.roundFilter = "chipmunk";
+    this.usedPrompts.clear();
+    this.players.clear();
+    this.hostId = null;
+    this.clips.clear();
+    this.submissions.clear();
+    this.roundClips = [];
+    this.clipIndex = 0;
+    this.votes = {};
+    this.lastReveal = null;
+    this.liveCallInterest.clear();
   }
 
   async fetch(request) {
@@ -107,6 +137,22 @@ export class WhodisRoom extends DurableObject {
 
     this.code = match[1].toUpperCase();
     const subpath = match[2];
+
+    // 0a. Explicitly initialize room when host clicks Create New Room
+    if (subpath === "init" && request.method === "POST") {
+      if (this.isRoomActive()) {
+        return Response.json({ error: "Room code already in use." }, { status: 409 });
+      }
+      this.resetRoomData();
+      this.created = true;
+      this.lastActivity = Date.now();
+      return Response.json({ ok: true, code: this.code });
+    }
+
+    // 0b. Fast existence check before joining
+    if (subpath === "exists" && request.method === "GET") {
+      return Response.json({ exists: this.isRoomActive() });
+    }
 
     // 1. WebSocket connection
     if (subpath === "ws") {
@@ -135,7 +181,7 @@ export class WhodisRoom extends DurableObject {
       const playerId = url.searchParams.get("playerId") || "";
       const filter = url.searchParams.get("filter") || this.roundFilter;
 
-      if (this.phase !== "recording") {
+      if (!this.isRoomActive() || this.phase !== "recording") {
         return Response.json({ error: "Not accepting recordings right now." }, { status: 409 });
       }
       if (!this.players.has(playerId)) {
@@ -147,7 +193,6 @@ export class WhodisRoom extends DurableObject {
         return Response.json({ error: "Audio clip size invalid." }, { status: 400 });
       }
 
-      // Replace previous submission if player re-recorded
       const existing = this.submissions.get(playerId);
       if (existing) this.clips.delete(existing.clipId);
 
@@ -158,6 +203,7 @@ export class WhodisRoom extends DurableObject {
         playerId,
         filter: FILTERS.includes(filter) ? filter : this.roundFilter
       });
+      this.lastActivity = Date.now();
 
       const connectedPlayers = this.getConnectedPlayers();
       const allReady =
@@ -223,22 +269,26 @@ export class WhodisRoom extends DurableObject {
     }
 
     if (msg.type === "ping") {
+      this.lastActivity = Date.now();
       this.safeSend(ws, { type: "pong" });
       return;
     }
 
     if (msg.type === "join") {
+      // Block random / expired codes that were never created
+      if (!this.isRoomActive()) {
+        this.safeSend(ws, {
+          type: "error",
+          message: `Room ${this.code} not found. Double-check the code or create a new room.`
+        });
+        try { ws.close(4004, "Room not found"); } catch {}
+        return;
+      }
+
       const cleanName = String(msg.name || "Player")
         .replace(/\s+/g, " ")
         .trim()
         .slice(0, 18) || "Player";
-
-      // If room is empty in lobby, clear out old disconnected ghosts
-      if (this.phase === "lobby" && this.getConnectedPlayers().length === 0) {
-        this.players.clear();
-        this.clips.clear();
-        this.roundNumber = 0;
-      }
 
       let playerId = typeof msg.playerId === "string" && msg.playerId.trim()
         ? msg.playerId.trim().slice(0, 32)
@@ -248,6 +298,7 @@ export class WhodisRoom extends DurableObject {
       if (!player) {
         if (this.players.size >= 16) {
           this.safeSend(ws, { type: "error", message: "Room is full (max 16 players)." });
+          try { ws.close(4003, "Room full"); } catch {}
           return;
         }
         player = {
@@ -264,7 +315,6 @@ export class WhodisRoom extends DurableObject {
         player.connected = true;
       }
 
-      // Close previous tab socket if same playerId reconnected
       const oldWs = this.playerSockets.get(playerId);
       if (oldWs && oldWs !== ws) {
         this.sockets.delete(oldWs);
@@ -273,6 +323,7 @@ export class WhodisRoom extends DurableObject {
 
       this.sockets.set(ws, playerId);
       this.playerSockets.set(playerId, ws);
+      this.lastActivity = Date.now();
       this.ensureHost();
 
       this.safeSend(ws, { type: "joined", playerId, code: this.code });
@@ -282,6 +333,7 @@ export class WhodisRoom extends DurableObject {
 
     const playerId = this.sockets.get(ws);
     if (!playerId) return;
+    this.lastActivity = Date.now();
     const isHost = playerId === this.hostId;
 
     if (msg.type === "update_settings" && isHost && this.phase === "lobby") {
@@ -342,7 +394,6 @@ export class WhodisRoom extends DurableObject {
       if (!this.players.has(suspectId)) return;
 
       const connected = this.getConnectedPlayers();
-      // In multi-player rooms, speaker sits out voting; solo test mode lets you test freely
       if (connected.length > 1 && playerId === currentClip.playerId) return;
 
       this.votes[playerId] = suspectId;
@@ -489,9 +540,9 @@ export class WhodisRoom extends DurableObject {
       if (player) player.connected = false;
     }
 
+    this.lastActivity = Date.now();
     this.ensureHost();
 
-    // If everyone left the room, wipe temporary audio from RAM immediately
     if (this.getConnectedPlayers().length === 0) {
       this.clips.clear();
     } else {
@@ -536,7 +587,6 @@ export class WhodisRoom extends DurableObject {
       clipProgress: currentClip
         ? { index: this.clipIndex + 1, total: this.roundClips.length }
         : null,
-      // Speaker identity is strictly hidden during voting
       activeClip: currentClip
         ? {
             clipId: currentClip.clipId,
