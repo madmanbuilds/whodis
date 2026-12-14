@@ -3,7 +3,9 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#0B0B0F" />
   <title>WHODIS — Anonymous Voice Party Game</title>
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@600;700&display=swap" rel="stylesheet" />
@@ -39,10 +41,13 @@
           <span class="brand-tag">voice bluff</span>
         </div>
       </a>
-      <button id="copyTopPill" class="room-pill" title="Copy invite link">
-        <span class="dot"></span>
-        <span id="topRoomCode">----</span>
-      </button>
+      <div style="display:flex; align-items:center; gap:8px;">
+        <button id="topLobbyBtn" type="button" class="btn btn-secondary btn-sm hidden" title="Return everyone to lobby">← Lobby</button>
+        <button id="copyTopPill" type="button" class="room-pill" title="Copy invite link">
+          <span class="dot"></span>
+          <span id="topRoomCode">----</span>
+        </button>
+      </div>
     </header>
 
     <!-- VIEW 1: LANDING -->
@@ -55,7 +60,7 @@
 
       <div style="margin-bottom: 14px;">
         <div class="section-label">Your Nickname</div>
-        <input id="nameInput" class="field" type="text" maxlength="18" placeholder="Type a nickname..." autocomplete="off" />
+        <input id="nameInput" class="field" type="text" maxlength="18" placeholder="e.g. madman" autocomplete="off" />
       </div>
 
       <div id="inviteBanner" class="info-banner hidden">
@@ -360,6 +365,12 @@
 
     $("copyTopPill").addEventListener("click", shareInvite);
     $("shareLinkBtn").addEventListener("click", shareInvite);
+
+    $("topLobbyBtn").addEventListener("click", () => {
+      if (confirm("Return everyone to the lobby? Current round clips will be cleared.")) {
+        send({ type: "back_to_lobby" });
+      }
+    });
 
     function connectToRoom(code, name) {
       currentRoom = code.toUpperCase();
@@ -684,6 +695,9 @@
     function renderState() {
       if (!state) return;
       const isHost = state.hostId === playerId;
+
+      // Host can return everyone to Lobby from any mid-game screen
+      $("topLobbyBtn").classList.toggle("hidden", !isHost || state.phase === "lobby");
 
       ["viewHome", "viewLobby", "viewRecording", "viewVoting", "viewReveal", "viewScoreboard"].forEach((id) => {
         $(id).classList.add("hidden");
