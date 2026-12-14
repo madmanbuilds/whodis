@@ -1,8 +1,8 @@
 export const VOICE_FILTERS = [
-  { id: "anon", label: "Witness", emoji: "🕵️", desc: "Gender-locked deep" },
-  { id: "robot", label: "Robot", emoji: "🤖", desc: "14-band vocoder" },
-  { id: "demon", label: "Demon", emoji: "👹", desc: "Locked 82Hz monster" },
-  { id: "chipmunk", label: "Chipmunk", emoji: "🐿️", desc: "Locked helium pitch" }
+  { id: "anon", label: "Witness", emoji: "🕵️", desc: "Masked deep carrier" },
+  { id: "ghost", label: "Whisper", emoji: "👻", desc: "Zero-pitch ghost" },
+  { id: "robot", label: "Cyborg", emoji: "🤖", desc: "Crisp synth voice" },
+  { id: "chipmunk", label: "Gremlin", emoji: "🐿️", desc: "Extreme squeak" }
 ];
 
 const TARGET_SAMPLE_RATE = 22050;
@@ -33,21 +33,11 @@ export function getSupportedMimeType() {
   return "";
 }
 
-function makeDistortionCurve(amount = 3) {
-  const samples = 4096;
-  const curve = new Float32Array(samples);
-  for (let i = 0; i < samples; i++) {
-    const x = (i * 2) / samples - 1;
-    curve[i] = Math.tanh(x * amount);
-  }
-  return curve;
-}
-
 function makeRectifierCurve() {
   const samples = 1025;
   const curve = new Float32Array(samples);
   for (let i = 0; i < samples; i++) {
-    const x = (i / 512) - 1;
+    const x = i / 512 - 1;
     curve[i] = Math.abs(x);
   }
   return curve;
@@ -59,6 +49,32 @@ function createNoiseBuffer(ctx, durationSeconds) {
   const data = buffer.getChannelData(0);
   for (let i = 0; i < length; i++) {
     data[i] = Math.random() * 2 - 1;
+  }
+  return buffer;
+}
+
+// Flat-spectrum harmonic wavetable so vocoder stays loud and intelligible up to 6kHz
+function createBrightHarmonicWavetable(ctx, harmonics = 44, tilt = 0.32) {
+  const size = 2048;
+  const buffer = ctx.createBuffer(1, size, ctx.sampleRate);
+  const data = buffer.getChannelData(0);
+
+  for (let k = 1; k <= harmonics; k++) {
+    const weight = 1 / Math.pow(k, tilt);
+    const phase = Math.sin(k * 12.9898) * 43758.5453;
+    for (let i = 0; i < size; i++) {
+      data[i] += weight * Math.sin((2 * Math.PI * k * i) / size + phase);
+    }
+  }
+
+  let peak = 0;
+  for (let i = 0; i < size; i++) {
+    const a = Math.abs(data[i]);
+    if (a > peak) peak = a;
+  }
+  if (peak > 0) {
+    const scale = 0.85 / peak;
+    for (let i = 0; i < size; i++) data[i] *= scale;
   }
   return buffer;
 }
@@ -78,11 +94,19 @@ function normalizeChannel(samples, targetPeak = 0.92) {
   return out;
 }
 
-// YIN-based pitch estimator to detect speaker's median fundamental frequency (Hz)
+function softLevelSpeech(samples) {
+  const out = new Float32Array(samples.length);
+  for (let i = 0; i < samples.length; i++) {
+    out[i] = Math.tanh(samples[i] * 2.2);
+  }
+  return normalizeChannel(out, 0.92);
+}
+
+// YIN pitch estimator to calibrate male/female vocal tract equalization
 function estimateMedianPitchHz(samples, sampleRate) {
   const frameSize = 512;
-  const minLag = Math.floor(sampleRate / 340); // ~64 samples (340 Hz)
-  const maxLag = Math.floor(sampleRate / 70);  // ~315 samples (70 Hz)
+  const minLag = Math.floor(sampleRate / 340);
+  const maxLag = Math.floor(sampleRate / 70);
   const needed = frameSize + maxLag + 2;
   if (samples.length < needed) return 150;
 
@@ -99,8 +123,7 @@ function estimateMedianPitchHz(samples, sampleRate) {
       const v = samples[start + i];
       energy += v * v;
     }
-    const rms = Math.sqrt(energy / frameSize);
-    if (rms < 0.025) continue;
+    if (Math.sqrt(energy / frameSize) < 0.025) continue;
 
     diff[0] = 0;
     let runningSum = 0;
@@ -120,9 +143,7 @@ function estimateMedianPitchHz(samples, sampleRate) {
     let bestTau = -1;
     for (let tau = minLag; tau <= maxLag; tau++) {
       if (cmndf[tau] < 0.22) {
-        while (tau + 1 <= maxLag && cmndf[tau + 1] < cmndf[tau]) {
-          tau++;
-        }
+        while (tau + 1 <= maxLag && cmndf[tau + 1] < cmndf[tau]) tau++;
         bestTau = tau;
         break;
       }
@@ -139,7 +160,6 @@ function estimateMedianPitchHz(samples, sampleRate) {
   return detected[Math.floor(detected.length / 2)];
 }
 
-// WSOLA time-stretcher so pitch & formants shift without slow-mo or fast-forward tells
 function wsolaTimeStretch(input, stretchFactor) {
   if (Math.abs(stretchFactor - 1) < 0.03) return input;
   const N = 1024;
@@ -155,7 +175,6 @@ function wsolaTimeStretch(input, stretchFactor) {
     win[i] = 0.5 * (1 - Math.cos((2 * Math.PI * i) / (N - 1)));
   }
 
-  // First frame
   for (let i = 0; i < N; i++) {
     output[i] += input[i] * win[i];
     norm[i] += win[i];
@@ -202,9 +221,7 @@ function wsolaTimeStretch(input, stretchFactor) {
   }
 
   for (let i = 0; i < outLen; i++) {
-    if (norm[i] > 0.05) {
-      output[i] /= norm[i];
-    }
+    if (norm[i] > 0.05) output[i] /= norm[i];
   }
   return output;
 }
@@ -223,14 +240,6 @@ function resampleLinear(input, speed) {
   return out;
 }
 
-// Shifts pitch + formants together to target ratio while keeping speaking speed natural
-function shiftPitchAndFormants(samples, pitchRatio, speedAdjust = 1.0) {
-  const ratio = Math.max(0.45, Math.min(2.25, pitchRatio));
-  const stretchNeeded = ratio / speedAdjust;
-  const stretched = wsolaTimeStretch(samples, stretchNeeded);
-  return resampleLinear(stretched, ratio);
-}
-
 async function decodeToMono22k(rawBlob) {
   const ctx = getAudioContext();
   const arrayBuffer = await rawBlob.arrayBuffer();
@@ -246,7 +255,7 @@ async function decodeToMono22k(rawBlob) {
   src.start(0);
 
   const rendered = await offline.startRendering();
-  return normalizeChannel(rendered.getChannelData(0), 0.9);
+  return normalizeChannel(rendered.getChannelData(0), 0.92);
 }
 
 function bufferFromMono(ctx, samples) {
@@ -255,88 +264,169 @@ function bufferFromMono(ctx, samples) {
   return buf;
 }
 
-// True 14-band channel vocoder: strips original pitch/gender completely
-async function renderVocoder(monoSamples) {
-  const duration = monoSamples.length / TARGET_SAMPLE_RATE + 0.12;
+// 18-band HD formant-locking vocoder: erases pitch & gender while keeping words crisp
+async function renderHdVocoder(monoSamples, mode, detectedHz) {
+  const leveled = softLevelSpeech(monoSamples);
+  const duration = leveled.length / TARGET_SAMPLE_RATE + 0.1;
   const frameCount = Math.ceil(duration * TARGET_SAMPLE_RATE);
   const OfflineCtx = window.OfflineAudioContext || window.webkitOfflineAudioContext;
   const offline = new OfflineCtx(1, frameCount, TARGET_SAMPLE_RATE);
 
   const voiceSrc = offline.createBufferSource();
-  voiceSrc.buffer = bufferFromMono(offline, monoSamples);
+  voiceSrc.buffer = bufferFromMono(offline, leveled);
 
-  // Fixed-pitch synthetic carrier (identical for every player)
+  // Pre-emphasize speech so vowels & consonants open the high bands cleanly
+  const voiceHP = offline.createBiquadFilter();
+  voiceHP.type = "highpass";
+  voiceHP.frequency.value = 120;
+
+  const voicePre = offline.createBiquadFilter();
+  voicePre.type = "highshelf";
+  voicePre.frequency.value = 950;
+  voicePre.gain.value = 11;
+
+  voiceSrc.connect(voiceHP);
+  voiceHP.connect(voicePre);
+
+  // Build carrier source per disguise mode
   const carrierMix = offline.createGain();
   carrierMix.gain.value = 1.0;
 
-  const osc1 = offline.createOscillator();
-  osc1.type = "sawtooth";
-  osc1.frequency.value = 112;
-  const g1 = offline.createGain();
-  g1.gain.value = 0.45;
-  osc1.connect(g1);
-  g1.connect(carrierMix);
+  const baseFreqOfTable = TARGET_SAMPLE_RATE / 2048; // ~10.766 Hz
+  const harmonicBuf = createBrightHarmonicWavetable(offline, 44, 0.3);
 
-  const osc2 = offline.createOscillator();
-  osc2.type = "sawtooth";
-  osc2.frequency.value = 113.6;
-  const g2 = offline.createGain();
-  g2.gain.value = 0.45;
-  osc2.connect(g2);
-  g2.connect(carrierMix);
+  const startNodes = [voiceSrc];
 
-  const sub = offline.createOscillator();
-  sub.type = "square";
-  sub.frequency.value = 56;
-  const gSub = offline.createGain();
-  gSub.gain.value = 0.18;
-  sub.connect(gSub);
-  gSub.connect(carrierMix);
+  if (mode === "anon") {
+    // Deep 86 Hz masked witness carrier with subtle organic pitch drift
+    const car = offline.createBufferSource();
+    car.buffer = harmonicBuf;
+    car.loop = true;
+    car.playbackRate.value = 86 / baseFreqOfTable;
 
-  // High-frequency noise keeps consonants ("s", "t", "ch") crystal clear
-  const noiseSrc = offline.createBufferSource();
-  noiseSrc.buffer = createNoiseBuffer(offline, duration);
-  const noiseHP = offline.createBiquadFilter();
-  noiseHP.type = "highpass";
-  noiseHP.frequency.value = 2100;
-  const noiseGain = offline.createGain();
-  noiseGain.gain.value = 0.35;
-  noiseSrc.connect(noiseHP);
-  noiseHP.connect(noiseGain);
-  noiseGain.connect(carrierMix);
+    const lfo = offline.createOscillator();
+    lfo.frequency.value = 2.4;
+    const lfoGain = offline.createGain();
+    lfoGain.gain.value = 0.22;
+    lfo.connect(lfoGain);
+    lfoGain.connect(car.playbackRate);
 
-  const bands = [180, 240, 320, 420, 560, 740, 980, 1300, 1720, 2280, 3000, 3900, 4900, 6200];
+    const carGain = offline.createGain();
+    carGain.gain.value = 0.82;
+    car.connect(carGain);
+    carGain.connect(carrierMix);
+
+    // Light breath layer keeps unvoiced sounds natural
+    const noise = offline.createBufferSource();
+    noise.buffer = createNoiseBuffer(offline, duration);
+    const nHP = offline.createBiquadFilter();
+    nHP.type = "highpass";
+    nHP.frequency.value = 1700;
+    const nGain = offline.createGain();
+    nGain.gain.value = 0.28;
+    noise.connect(nHP);
+    nHP.connect(nGain);
+    nGain.connect(carrierMix);
+
+    startNodes.push(car, lfo, noise);
+  } else if (mode === "ghost") {
+    // 100% unvoiced breath noise -> zero vocal-cord pitch, impossible to tell gender
+    const noise = offline.createBufferSource();
+    noise.buffer = createNoiseBuffer(offline, duration);
+
+    const nHP = offline.createBiquadFilter();
+    nHP.type = "highpass";
+    nHP.frequency.value = 220;
+
+    const nLP = offline.createBiquadFilter();
+    nLP.type = "lowpass";
+    nLP.frequency.value = 6200;
+
+    const nGain = offline.createGain();
+    nGain.gain.value = 1.15;
+
+    noise.connect(nHP);
+    nHP.connect(nLP);
+    nLP.connect(nGain);
+    nGain.connect(carrierMix);
+
+    startNodes.push(noise);
+  } else {
+    // Crisp 2-tone cyborg synth chord (124 Hz + 186 Hz) + bright hiss
+    const car1 = offline.createBufferSource();
+    car1.buffer = harmonicBuf;
+    car1.loop = true;
+    car1.playbackRate.value = 124 / baseFreqOfTable;
+    const g1 = offline.createGain();
+    g1.gain.value = 0.62;
+    car1.connect(g1);
+    g1.connect(carrierMix);
+
+    const car2 = offline.createBufferSource();
+    car2.buffer = harmonicBuf;
+    car2.loop = true;
+    car2.playbackRate.value = 186 / baseFreqOfTable;
+    const g2 = offline.createGain();
+    g2.gain.value = 0.36;
+    car2.connect(g2);
+    g2.connect(carrierMix);
+
+    const noise = offline.createBufferSource();
+    noise.buffer = createNoiseBuffer(offline, duration);
+    const nHP = offline.createBiquadFilter();
+    nHP.type = "highpass";
+    nHP.frequency.value = 2200;
+    const nGain = offline.createGain();
+    nGain.gain.value = 0.32;
+    noise.connect(nHP);
+    nHP.connect(nGain);
+    nGain.connect(carrierMix);
+
+    startNodes.push(car1, car2, noise);
+  }
+
+  // Equalize male vs female vocal tract sizes onto the same target formant grid
+  const estTract = Math.max(0.96, Math.min(1.24, 0.88 + detectedHz / 650));
+  const targetTract = mode === "anon" ? 0.84 : mode === "ghost" ? 0.98 : 1.02;
+  const bandShift = targetTract / estTract;
+
+  const bands = [
+    150, 200, 260, 340, 440, 560, 710, 900, 1140,
+    1440, 1820, 2280, 2850, 3520, 4300, 5150, 6000
+  ];
+
   const rectCurve = makeRectifierCurve();
   const master = offline.createDynamicsCompressor();
+  master.threshold.value = -16;
+  master.ratio.value = 4;
   master.connect(offline.destination);
 
-  for (const fc of bands) {
-    // Voice envelope extractor
+  bands.forEach((fc, idx) => {
     const modBP = offline.createBiquadFilter();
     modBP.type = "bandpass";
     modBP.frequency.value = fc;
-    modBP.Q.value = 4.2;
+    modBP.Q.value = 2.4;
 
     const rect = offline.createWaveShaper();
     rect.curve = rectCurve;
 
     const envLP = offline.createBiquadFilter();
     envLP.type = "lowpass";
-    envLP.frequency.value = 48;
+    envLP.frequency.value = 65;
 
     const envScale = offline.createGain();
-    envScale.gain.value = 6.5;
+    envScale.gain.value = 4.5 + (idx / bands.length) * 3.8;
 
-    voiceSrc.connect(modBP);
+    voicePre.connect(modBP);
     modBP.connect(rect);
     rect.connect(envLP);
     envLP.connect(envScale);
 
-    // Carrier band modulated by voice envelope
+    const carFc = Math.min(TARGET_SAMPLE_RATE * 0.43, Math.max(110, fc * bandShift));
     const carBP = offline.createBiquadFilter();
     carBP.type = "bandpass";
-    carBP.frequency.value = fc;
-    carBP.Q.value = 4.2;
+    carBP.frequency.value = carFc;
+    carBP.Q.value = 2.4;
 
     const bandGain = offline.createGain();
     bandGain.gain.value = 0;
@@ -345,16 +435,22 @@ async function renderVocoder(monoSamples) {
     carBP.connect(bandGain);
     envScale.connect(bandGain.gain);
     bandGain.connect(master);
-  }
+  });
 
-  voiceSrc.start(0);
-  osc1.start(0);
-  osc2.start(0);
-  sub.start(0);
-  noiseSrc.start(0);
+  // High-frequency consonant sibilance (>4.6kHz has zero pitch/gender, huge clarity boost)
+  const sibHP = offline.createBiquadFilter();
+  sibHP.type = "highpass";
+  sibHP.frequency.value = 4600;
+  const sibGain = offline.createGain();
+  sibGain.gain.value = mode === "ghost" ? 0.35 : 0.22;
+  voiceSrc.connect(sibHP);
+  sibHP.connect(sibGain);
+  sibGain.connect(master);
+
+  startNodes.forEach((n) => n.start(0));
 
   const rendered = await offline.startRendering();
-  return normalizeChannel(rendered.getChannelData(0));
+  return normalizeChannel(rendered.getChannelData(0), 0.94);
 }
 
 function encodeMonoWav(samples, sampleRate) {
@@ -399,107 +495,39 @@ export async function warpAudioBlob(rawBlob, filterId = "anon") {
 
   if (filterId === "original") {
     finalSamples = mono;
-  } else if (filterId === "robot") {
-    finalSamples = await renderVocoder(mono);
+  } else if (filterId === "anon" || filterId === "ghost" || filterId === "robot") {
+    finalSamples = await renderHdVocoder(mono, filterId, detectedHz);
   } else {
-    // Target pitch locks EVERY speaker (male or female) to the exact same frequency
-    let targetHz = 104;
-    let speedAdjust = 1.0;
-    if (filterId === "anon") {
-      targetHz = 104;     // Classic TV witness-protection deep lock
-      speedAdjust = 1.0;
-    } else if (filterId === "demon") {
-      targetHz = 82;      // Deep monster lock
-      speedAdjust = 0.94;
-    } else if (filterId === "chipmunk") {
-      targetHz = 285;     // High helium lock
-      speedAdjust = 1.12;
-    }
+    // Gremlin / Chipmunk: always jumps sharply up so deep voices never sound recognizable
+    const ratio = Math.max(1.48, Math.min(2.05, 330 / detectedHz));
+    const stretched = wsolaTimeStretch(mono, ratio / 1.14);
+    const shifted = resampleLinear(stretched, ratio);
 
-    const ratio = targetHz / detectedHz;
-    const shifted = shiftPitchAndFormants(mono, ratio, speedAdjust);
-
-    const tail = filterId === "demon" ? 0.25 : 0.08;
-    const frameCount = Math.ceil(shifted.length + tail * TARGET_SAMPLE_RATE);
+    const frameCount = Math.ceil(shifted.length + 0.06 * TARGET_SAMPLE_RATE);
     const OfflineCtx = window.OfflineAudioContext || window.webkitOfflineAudioContext;
     const offline = new OfflineCtx(1, frameCount, TARGET_SAMPLE_RATE);
 
     const src = offline.createBufferSource();
     src.buffer = bufferFromMono(offline, shifted);
 
-    if (filterId === "anon") {
-      // Broadcast witness mask: bandpass + subtle pitch-smear comb + gentle grit
-      const hp = offline.createBiquadFilter();
-      hp.type = "highpass";
-      hp.frequency.value = 180;
+    const hp = offline.createBiquadFilter();
+    hp.type = "highpass";
+    hp.frequency.value = 260;
 
-      const lp = offline.createBiquadFilter();
-      lp.type = "lowpass";
-      lp.frequency.value = 2600;
+    const bright = offline.createBiquadFilter();
+    bright.type = "highshelf";
+    bright.frequency.value = 2400;
+    bright.gain.value = 6;
 
-      const grit = offline.createWaveShaper();
-      grit.curve = makeDistortionCurve(2.2);
-
-      const combDelay = offline.createDelay(0.05);
-      combDelay.delayTime.value = 0.014;
-      const combGain = offline.createGain();
-      combGain.gain.value = 0.35;
-
-      const comp = offline.createDynamicsCompressor();
-
-      src.connect(hp);
-      hp.connect(lp);
-      lp.connect(grit);
-      grit.connect(comp);
-      grit.connect(combDelay);
-      combDelay.connect(combGain);
-      combGain.connect(comp);
-      comp.connect(offline.destination);
-    } else if (filterId === "demon") {
-      const bass = offline.createBiquadFilter();
-      bass.type = "lowshelf";
-      bass.frequency.value = 180;
-      bass.gain.value = 9;
-
-      const grit = offline.createWaveShaper();
-      grit.curve = makeDistortionCurve(3.0);
-
-      const lp = offline.createBiquadFilter();
-      lp.type = "lowpass";
-      lp.frequency.value = 2400;
-
-      const delay = offline.createDelay(0.2);
-      delay.delayTime.value = 0.045;
-      const echoGain = offline.createGain();
-      echoGain.gain.value = 0.3;
-
-      src.connect(bass);
-      bass.connect(grit);
-      grit.connect(lp);
-      lp.connect(offline.destination);
-      lp.connect(delay);
-      delay.connect(echoGain);
-      echoGain.connect(offline.destination);
-    } else if (filterId === "chipmunk") {
-      const hp = offline.createBiquadFilter();
-      hp.type = "highpass";
-      hp.frequency.value = 260;
-
-      const bright = offline.createBiquadFilter();
-      bright.type = "highshelf";
-      bright.frequency.value = 2500;
-      bright.gain.value = 6;
-
-      const comp = offline.createDynamicsCompressor();
-      src.connect(hp);
-      hp.connect(bright);
-      bright.connect(comp);
-      comp.connect(offline.destination);
-    }
+    const comp = offline.createDynamicsCompressor();
+    src.connect(hp);
+    hp.connect(bright);
+    bright.connect(comp);
+    comp.connect(offline.destination);
 
     src.start(0);
     const rendered = await offline.startRendering();
-    finalSamples = normalizeChannel(rendered.getChannelData(0));
+    finalSamples = normalizeChannel(rendered.getChannelData(0), 0.94);
   }
 
   const wavBlob = encodeMonoWav(finalSamples, TARGET_SAMPLE_RATE);
