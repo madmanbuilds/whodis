@@ -50,7 +50,6 @@
   </style>
 </head>
 <body>
-  <!-- Reusable Custom WHODIS SVG Brand Mark -->
   <svg width="0" height="0" style="position:absolute">
     <defs>
       <linearGradient id="whodisGrad" x1="0%" y1="0%" x2="100%" y2="100%">
@@ -70,7 +69,6 @@
   </svg>
 
   <div class="app">
-    <!-- Top Bar (Shown Inside Room) -->
     <header id="topbar" class="topbar hidden">
       <a href="/" class="brand">
         <svg class="brand-mark"><use href="#whodis-logo-mark" /></svg>
@@ -98,7 +96,7 @@
 
       <div style="margin-bottom: 14px;">
         <div class="section-label">Your Nickname</div>
-        <input id="nameInput" class="field" type="text" maxlength="18" placeholder="e.g. madman" autocomplete="off" />
+        <input id="nameInput" class="field" type="text" maxlength="18" placeholder="e.g. Madman" autocomplete="off" />
       </div>
 
       <div id="inviteBanner" class="info-banner hidden">
@@ -359,11 +357,11 @@
     let currentRoom = "";
     let state = null;
     let hasJoinedRoom = false;
+    let lastJoinError = "";
     let lastPhaseKey = "";
     let lastLoadedVoteClipId = "";
     let lastLoadedRevealClipId = "";
 
-    // Recording state
     const MAX_REC_MS = 10000;
     let mediaRecorder = null;
     let micStream = null;
@@ -377,7 +375,6 @@
     let sentThisRound = false;
     let votedLiveCall = false;
 
-    // Reel export state
     let latestReel = null;
     let isGeneratingReel = false;
 
@@ -401,7 +398,6 @@
       }
     }
 
-    // Check if URL has ?room=XXXX
     const urlParams = new URLSearchParams(window.location.search);
     const inviteCode = (urlParams.get("room") || "").toUpperCase().replace(/[^A-Z]/g, "").slice(0, 4);
     if (inviteCode.length === 4) {
@@ -443,8 +439,8 @@
     function connectToRoom(code, name) {
       currentRoom = code.toUpperCase();
       hasJoinedRoom = false;
+      lastJoinError = "";
       safeSet(localStorage, "whodis_name", name);
-      try { window.history.replaceState({}, "", `/?room=${currentRoom}`); } catch {}
 
       setHomeMsg(`Connecting to room ${currentRoom}...`, false);
 
@@ -468,22 +464,25 @@
 
         if (msg.type === "joined") {
           hasJoinedRoom = true;
+          lastJoinError = "";
           setHomeMsg("");
           playerId = msg.playerId;
           safeSet(sessionStorage, "whodis_pid", playerId);
+          try { window.history.replaceState({}, "", `/?room=${msg.code}`); } catch {}
           $("topbar").classList.remove("hidden");
           $("topRoomCode").textContent = msg.code;
         } else if (msg.type === "state") {
           state = msg;
           renderState();
         } else if (msg.type === "error") {
-          setHomeMsg(msg.message || "Room error.");
-          showToast(msg.message || "Room error");
+          lastJoinError = msg.message || "Room error.";
+          setHomeMsg(lastJoinError);
+          showToast(lastJoinError);
         }
       });
 
       ws.addEventListener("error", () => {
-        if (!hasJoinedRoom) {
+        if (!hasJoinedRoom && !lastJoinError) {
           setHomeMsg(`Could not connect to room ${currentRoom}. Check connection or try again.`);
         }
       });
@@ -491,10 +490,11 @@
       ws.addEventListener("close", (ev) => {
         clearInterval(pingTimer);
         if (!hasJoinedRoom) {
-          setHomeMsg(`Room socket closed before joining (code ${ev.code}). Refresh and retry.`);
+          currentRoom = "";
+          setHomeMsg(lastJoinError || `Room not found or expired (code ${ev.code}).`);
           return;
         }
-        if (currentRoom) {
+        if (currentRoom && ev.code !== 4004) {
           setTimeout(() => {
             if (currentRoom && (!ws || ws.readyState === WebSocket.CLOSED)) {
               connectToRoom(currentRoom, safeGet(localStorage, "whodis_name") || "Player");
@@ -538,7 +538,7 @@
       }
     });
 
-    $("joinBtn").addEventListener("click", () => {
+    $("joinBtn").addEventListener("click", async () => {
       const name = getCleanName();
       if (!name) return;
       const raw = $("codeInput").value.trim().toUpperCase();
@@ -548,10 +548,26 @@
         $("codeInput").focus();
         return;
       }
-      connectToRoom(code, name);
+
+      $("joinBtn").disabled = true;
+      $("joinBtn").textContent = "Checking...";
+      setHomeMsg(`Checking room ${code}...`, false);
+      try {
+        const res = await fetch(`/api/room/${code}/exists`);
+        const data = await res.json();
+        if (!data.exists) {
+          setHomeMsg(`Room ${code} doesn't exist or expired. Ask the host for a live code or create a new room.`);
+          return;
+        }
+        connectToRoom(code, name);
+      } catch {
+        setHomeMsg("Could not verify room code. Check your connection and try again.");
+      } finally {
+        $("joinBtn").disabled = false;
+        $("joinBtn").textContent = "Join Room";
+      }
     });
 
-    // Lobby controls
     $("modeLockedBtn").addEventListener("click", () => {
       send({ type: "update_settings", voiceMode: "locked" });
     });
@@ -568,7 +584,6 @@
       showToast("Vote logged for Live Disguised Call!");
     });
 
-    // Recording phase controls
     $("rerollBtn").addEventListener("click", () => send({ type: "reroll_prompt" }));
     $("forceVoteBtn").addEventListener("click", () => send({ type: "start_voting" }));
 
@@ -694,7 +709,6 @@
       }
     });
 
-    // Voting audio playback
     const voteAudio = $("voteAudio");
     $("playClipBtn").addEventListener("click", async () => {
       try {
@@ -723,7 +737,6 @@
 
     $("forceRevealBtn").addEventListener("click", () => send({ type: "force_reveal" }));
 
-    // Reveal controls
     const revealAudio = $("revealAudio");
     $("replayRevealBtn").addEventListener("click", async () => {
       try {
@@ -732,7 +745,6 @@
       } catch {}
     });
 
-    // 9:16 Auto-Reel Exporter
     function closeReelModal() {
       if (isGeneratingReel) return;
       $("reelModal").classList.add("hidden");
@@ -744,7 +756,6 @@
       if (!state || !state.reveal || isGeneratingReel) return;
       revealAudio.pause();
 
-      // Create & resume AudioContext directly inside click gesture (required for iOS Safari)
       const AudioCtx = window.AudioContext || window.webkitAudioContext;
       const reelAudioCtx = new AudioCtx();
       if (reelAudioCtx.state === "suspended") {
@@ -829,7 +840,6 @@
 
     $("nextClipBtn").addEventListener("click", () => send({ type: "next_clip" }));
 
-    // Scoreboard controls
     $("nextRoundBtn").addEventListener("click", () => {
       const customPrompt = $("customPromptInput").value.trim();
       $("customPromptInput").value = "";
