@@ -17,11 +17,22 @@ export default {
     const url = new URL(request.url);
 
     if (url.pathname === "/api/ping") {
-      return new Response("Whodis backend v2 live");
+      return new Response("Whodis backend v3 live");
     }
 
     if (url.pathname === "/api/rooms" && request.method === "POST") {
-      return Response.json({ code: generateRoomCode() });
+      for (let attempt = 0; attempt < 5; attempt++) {
+        const code = generateRoomCode();
+        const id = env.ROOMS.idFromName(code);
+        const stub = env.ROOMS.get(id);
+        const initRes = await stub.fetch(
+          new Request(`${url.origin}/api/room/${code}/init`, { method: "POST" })
+        );
+        if (initRes.ok) {
+          return Response.json({ code });
+        }
+      }
+      return Response.json({ error: "Could not allocate room. Try again." }, { status: 503 });
     }
 
     const roomMatch = url.pathname.match(/^\/api\/room\/([A-Za-z]{4})\/(.*)$/);
